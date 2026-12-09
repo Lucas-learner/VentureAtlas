@@ -258,15 +258,24 @@ class RadarTests(unittest.TestCase):
             self.assertIn('"mode": "public"', public_html)
             for required in (
                 "简报", "日报", "周报", "月报", "复制 Markdown", "drawer-memo",
+                "设置", "舒适卡片", "紧凑列表", "digest-period-btn", "r-from", "r-to",
+                "具身与机器人", "世界模型与物理AI",
                 "项目库", "资金流向", "我的关注", "细分赛道分布", "投资轮次", "高频投资方",
                 "产品形态与业务", "company-drawer", "site-search", "汉阳科技"
             ):
                 self.assertIn(required, public_html)
 
+            self.assertEqual(radar._period_label("day", "2026-12-09"), "12月9日")
+            self.assertEqual(radar._period_label("week", "2026-W50"), "12月7日–12月13日")
+            self.assertEqual(radar._period_label("week", "2026-W49"), "11月30日–12月6日")
+            self.assertEqual(radar._period_label("week", "2026-W01"), "2025年12月29日–2026年1月4日")
+            self.assertEqual(radar._period_label("month", "2026-12"), "2026年12月")
+
             digests = radar.generate_digests(self.db, period="all", use_llm=False)
             self.assertEqual({d["period_type"] for d in digests}, {"day", "week", "month"})
             payload_with_digest = radar.build_export_payload(self.db, mode="public")
             self.assertEqual(len(payload_with_digest["digests"]["week"]), 1)
+            self.assertEqual(payload_with_digest["digests"]["week"][0]["period_label"], "12月7日–12月13日")
             self.assertIn("汉阳科技", payload_with_digest["digests"]["week"][0]["markdown"])
 
             local_html = radar.render_html(radar.build_export_payload(self.db, mode="local"))
@@ -321,6 +330,22 @@ class RadarTests(unittest.TestCase):
             check_db.close()
             self.assertEqual(fb_row, (1, 1, "follow", "约聊"))
             self.assertIn("北美扫雪机器人出海标杆", memo_row[0])
+
+    def test_week_balanced_enrich_selection(self):
+        with self.db:
+            for i, pub in enumerate(["2026-12-09", "2026-12-09", "2026-12-09", "2026-11-20"]):
+                self.db.execute(
+                    """INSERT INTO raw_items(url, source, source_group, title, published, discovered, summary, extra_json, digest, triage_status, triage_json)
+                       VALUES(?,?,?,?,?,?,?,?,?,'keep',?)""",
+                    (
+                        f"https://ex.com/{i}", "TechCrunch AI", "global_news", f"Item {i}",
+                        pub, "2026-12-09", "", "{}", f"d{i}",
+                        json.dumps({"domain": "AI 应用", "entity_type_hint": "创业团队", "priority": "high"}),
+                    ),
+                )
+        chosen = radar.select_enrich_candidates(self.db, limit=2)
+        self.assertEqual(len(chosen), 2)
+        self.assertEqual({c["published"] for c in chosen}, {"2026-12-09", "2026-11-20"})
 
 
 if __name__ == "__main__":

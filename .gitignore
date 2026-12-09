@@ -7,6 +7,8 @@ var/*.sqlite3-*
 var/radar_export.json
 var/daily.log
 sources.local.json
+services/wewe-rss/data/
+services/wewe-rss/.env
 /tmp/
 
 

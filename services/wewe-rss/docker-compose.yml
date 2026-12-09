@@ -1,0 +1,18 @@
+services:
+  wewe-rss:
+    image: cooderl/wewe-rss-sqlite:latest
+    container_name: venture-atlas-wewe-rss
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      - DATABASE_TYPE=sqlite
+      - DATABASE_URL=file:../data/wewe-rss.db
+      - AUTH_CODE=${WEWE_AUTH_CODE}
+      # 针对个人微信主号设置的极保守防风控间隔：每次请求间隔 90 秒、仅每天早 7:15 自动更新一次
+      - UPDATE_DELAY_TIME=90s
+      - CRON_EXPRESSION=15 7 * * *
+      - SERVER_ORIGIN_URL=http://127.0.0.1:4000
+      - FEED_MODE=fulltext
+    volumes:
+      - ./data:/app/data

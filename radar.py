@@ -37,6 +37,10 @@ SUB_SECTORS = (
     "Agent安全与配套",
     "消费与内容应用",
 )
+DOMAIN_SUB_SECTORS = {
+    "AI 硬件": ("具身与机器人", "穿戴与随身硬件", "世界模型与物理AI", "端侧与智能设备"),
+    "AI 应用": ("企业工作流Agent", "垂直行业应用", "Agent安全与配套", "消费与内容应用"),
+}
 ENTITY_TYPES = ("创业团队", "大厂新品", "个人开源")
 VALID_RELEVANCE = {"", "follow", "noise"}
 
@@ -1131,7 +1135,7 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
 
 
 def select_enrich_candidates(db, limit=28):
-    """Select candidates balanced across AI 硬件/AI 应用, sources, and dates, favoring startups."""
+    """Select candidates balanced across AI 硬件/AI 应用, week buckets, and sources, favoring startups."""
     rows = db.execute(
         """SELECT r.url, r.source, r.title, r.published, r.summary, r.extra_json, r.triage_json
            FROM raw_items r
@@ -1140,7 +1144,7 @@ def select_enrich_candidates(db, limit=28):
     ).fetchall()
 
     def _bucket(domain):
-        by_source = defaultdict(list)
+        by_week_source = defaultdict(list)
         for url, source, title, pub, summary, extra_s, triage_s in rows:
             triage = json.loads(triage_s or "{}")
             dom = triage.get("domain") or "AI 应用"
@@ -1150,17 +1154,31 @@ def select_enrich_candidates(db, limit=28):
             ent = triage.get("entity_type_hint") or "创业团队"
             ent_rank = 0 if ent == "创业团队" else (1 if ent == "个人开源" else 2)
             prio = PRIORITY_RANK.get(triage.get("priority", "low"), 2)
-            by_source[source].append({
+            wk = _week_bucket(pub)
+            by_week_source[(wk, source)].append({
                 "url": url, "source": source, "title": title, "published": pub or "",
                 "summary": summary or "", "extra": extra, "triage": triage, "domain": dom,
+                "week": wk,
                 "sort_key": (ent_rank, prio, -(int(pub.replace("-", "")) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", pub or "") else 0)),
             })
-        queues = [sorted(v, key=lambda x: x["sort_key"]) for _, v in sorted(by_source.items())]
+        # Group by week descending, then interleave across weeks & sources
+        weeks_desc = sorted({wk for wk, _ in by_week_source.keys()}, reverse=True)
+        week_queues = []
+        for wk in weeks_desc:
+            src_queues = [sorted(by_week_source[(w, s)], key=lambda x: x["sort_key"])
+                          for w, s in sorted(by_week_source.keys()) if w == wk]
+            wk_items = []
+            while any(src_queues):
+                for sq in src_queues:
+                    if sq:
+                        wk_items.append(sq.pop(0))
+            if wk_items:
+                week_queues.append(wk_items)
         interleaved = []
-        while any(queues):
-            for q in queues:
-                if q:
-                    interleaved.append(q.pop(0))
+        while any(week_queues):
+            for wq in week_queues:
+                if wq:
+                    interleaved.append(wq.pop(0))
         return interleaved
 
     hw = _bucket("AI 硬件")
@@ -1328,7 +1346,8 @@ def import_feedback(db, file_path):
 DIGEST_SYSTEM = """你是早期科技投资团队的研究主编，请把本期统计好的项目与融资样本写成一段克制、准确、无废话的中文简报导语。
 严格遵守：
 1. 只基于输入给出的统计和项目事实，禁止编造任何未给出的数字、公司名或机构名。
-2. 输出单个合法 JSON 对象：{"summary": "2-3句（90-150字）本期重点观察，点出硬件/应用主线特征与资金流向重点"}"""
+2. 请使用输入中的 `period_label`（如“12月7日–12月13日”）来称呼时间范围，不要写“第50周”之类不直观的周次编号。
+3. 输出单个合法 JSON 对象：{"summary": "2-3句（90-150字）本期重点观察，点出硬件/应用主线特征与资金流向重点"}"""
 
 MEMO_SYSTEM = """你是服务早期投资团队的高级分析师，请为单个项目生成一份精炼的「1 页初筛备忘录」，帮助投资人决定是否约聊创始人。
 严格遵守：
@@ -1353,12 +1372,32 @@ def _period_key(date_str, ptype):
     return ""
 
 
-def _period_title(ptype, pkey):
-    if ptype == "day":
-        return f"投迹日报 · {pkey}"
+def _period_label(ptype, pkey):
+    """Format period key into human-readable Chinese date range (no ISO week jargon)."""
+    if ptype == "day" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", pkey or ""):
+        d = date.fromisoformat(pkey)
+        return f"{d.month}月{d.day}日"
+    if ptype == "month" and re.fullmatch(r"\d{4}-\d{2}", pkey or ""):
+        y, m = pkey.split("-")
+        return f"{int(y)}年{int(m)}月"
     if ptype == "week":
-        return f"投迹周报 · {pkey}"
-    return f"投迹月报 · {pkey}"
+        m = re.fullmatch(r"(\d{4})-W(\d{2})", pkey or "")
+        if m:
+            start = date.fromisocalendar(int(m.group(1)), int(m.group(2)), 1)
+            end = date.fromisocalendar(int(m.group(1)), int(m.group(2)), 7)
+            if start.year == end.year:
+                return f"{start.month}月{start.day}日–{end.month}月{end.day}日"
+            return f"{start.year}年{start.month}月{start.day}日–{end.year}年{end.month}月{end.day}日"
+    return pkey or ""
+
+
+def _period_title(ptype, pkey):
+    label = _period_label(ptype, pkey)
+    if ptype == "day":
+        return f"投迹日报 · {label}"
+    if ptype == "week":
+        return f"投迹周报 · {label}"
+    return f"投迹月报 · {label}"
 
 
 def generate_digests(db, period="all", use_llm=True, limit_periods=6):
@@ -1434,10 +1473,11 @@ def generate_digests(db, period="all", use_llm=True, limit_periods=6):
                 f"热点细分集中于 {top_sec_str}。{funding_summary}"
             )
             summary = fallback_summary
+            label = _period_label(ptype, pkey)
             if use_llm:
                 try:
                     brief_input = {
-                        "period": pkey,
+                        "period_label": label,
                         "counts": {"total": len(items), "hw": hw_cnt, "app": app_cnt, "startups": startup_cnt, "funding": len(period_funding)},
                         "top_sectors": sector_counts,
                         "highlights": [{"name": h["name"], "domain": h["domain"], "sub_sector": h["sub_sector"], "one_liner": h["one_liner"]} for h in highlights],
@@ -1660,6 +1700,7 @@ def build_export_payload(db, mode="public"):
             digests_by_type[ptype].append({
                 "period_type": ptype,
                 "period_key": pkey,
+                "period_label": _period_label(ptype, pkey),
                 "title": title,
                 "summary": summary,
                 "highlights": json.loads(hjson),
@@ -1915,6 +1956,26 @@ tr:last-child td { border-bottom: 0; }
 .kpi-val { font-size: 22px; font-weight: 660; letter-spacing: -0.02em; margin-top: 2px; }
 .digest-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 14px; max-width: 860px; }
 .memo-pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; line-height: 1.7; color: var(--ink-body); background: var(--surface-soft); padding: 12px 14px; border-radius: 9px; margin: 8px 0 0; }
+.stepper { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.pop-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
+  min-width: 250px; max-height: 300px; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
+  box-shadow: var(--shadow-panel); padding: 6px; display: grid; gap: 3px;
+}
+.pop-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  border: 0; background: transparent; padding: 6px 10px; border-radius: 7px; font-size: 12.5px; text-align: left;
+}
+.pop-item:hover { background: var(--surface-soft); }
+.pop-item[aria-selected="true"] { background: var(--nav-active); font-weight: 600; }
+.date-range-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: -2px 0 10px; max-width: 860px; font-size: 12.5px; color: var(--muted); }
+.date-range-row input[type="date"] { padding: 4px 8px; font-size: 12.5px; }
+.settings-grid { display: grid; gap: 12px; max-width: 700px; }
+.setting-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); display: grid; gap: 10px; }
+.setting-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.setting-title { font-size: 14px; font-weight: 600; }
+.setting-desc { font-size: 12.5px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
 [hidden] { display: none !important; }
 @media (max-width: 820px) {
@@ -1941,9 +2002,8 @@ tr:last-child td { border-bottom: 0; }
     </nav>
     <div class="sidebar-foot">
       <button class="nav-quiet" data-view="sources"><span>信源状态</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span></button>
-      <button id="theme-toggle" class="nav-quiet">切换深色</button>
+      <button class="nav-quiet" data-view="settings"><span>设置</span></button>
       <button id="open-add" class="nav-quiet" hidden>+ 收录链接</button>
-      <button id="export-fb" class="nav-quiet" hidden>导出反馈 JSON</button>
       <div id="gen-time" class="meta" style="padding:2px 10px"></div>
     </div>
   </aside>
@@ -1959,7 +2019,12 @@ tr:last-child td { border-bottom: 0; }
         <button class="chip" data-ptype="week" aria-pressed="true">周报</button>
         <button class="chip" data-ptype="month" aria-pressed="false">月报</button>
         <span class="chip-sep"></span>
-        <div id="digest-key-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+        <div class="stepper">
+          <button id="digest-prev" class="btn-xs" title="更早一期">‹</button>
+          <button id="digest-period-btn" class="chip" aria-expanded="false">— ▾</button>
+          <button id="digest-next" class="btn-xs" title="更新一期">›</button>
+          <div id="digest-archive-pop" class="pop-menu" hidden></div>
+        </div>
       </div>
       <div id="digest-kpis" class="kpi-grid"></div>
       <div id="digest-overview" class="digest-box" hidden></div>
@@ -1973,18 +2038,36 @@ tr:last-child td { border-bottom: 0; }
         <input id="site-search" class="search-input" type="search" placeholder="搜索公司名、一句话定位、细分赛道、投资方…">
         <button id="search-clear" class="search-clear" hidden aria-label="清空搜索">×</button>
       </div>
-      <div class="chip-bar" id="radar-chips">
+      <div class="chip-bar" id="radar-row1">
         <button class="chip" data-dom="" aria-pressed="true">全部</button>
         <button class="chip" data-dom="AI 硬件" aria-pressed="false">AI 硬件</button>
         <button class="chip" data-dom="AI 应用" aria-pressed="false">AI 应用</button>
         <span class="chip-sep"></span>
-        <button class="chip" data-focus="startup" aria-pressed="false">仅创业团队</button>
-        <button class="chip" data-focus="featured" aria-pressed="false">本期重点</button>
-        <button class="chip" data-focus="funding" aria-pressed="false">含融资</button>
-        <span class="chip-sep"></span>
         <button class="chip" data-days="7" aria-pressed="false">近 7 天</button>
         <button class="chip" data-days="30" aria-pressed="true">近 30 天</button>
+        <button class="chip" data-days="90" aria-pressed="false">近 90 天</button>
         <button class="chip" data-days="0" aria-pressed="false">全部时间</button>
+        <button class="chip" data-days="custom" aria-pressed="false">自定义</button>
+      </div>
+      <div id="radar-custom-dates" class="date-range-row" hidden>
+        <span>起止日期：</span>
+        <input id="r-from" type="date">
+        <span>至</span>
+        <input id="r-to" type="date">
+        <button id="r-date-clear" class="btn-xs">重置</button>
+      </div>
+      <div class="chip-bar" id="radar-row2">
+        <span class="meta" style="margin-right:2px">主体(可多选)：</span>
+        <button class="chip" data-ent="创业团队" aria-pressed="false">创业团队</button>
+        <button class="chip" data-ent="大厂新品" aria-pressed="false">大厂新品</button>
+        <button class="chip" data-ent="个人开源" aria-pressed="false">个人开源</button>
+        <span class="chip-sep"></span>
+        <button class="chip" data-fflag="featured" aria-pressed="false">本期重点</button>
+        <button class="chip" data-fflag="funding" aria-pressed="false">含融资</button>
+      </div>
+      <div class="chip-bar" id="radar-sector-bar">
+        <span class="meta" style="margin-right:2px">细分(可多选)：</span>
+        <div id="radar-sector-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
       </div>
       <div class="sub-bar">
         <div class="sub-left">
@@ -1993,12 +2076,10 @@ tr:last-child td { border-bottom: 0; }
         </div>
         <div class="sub-right">
           <button id="btn-unread-only" class="btn-xs" aria-pressed="false">只看未读</button>
-          <button id="btn-density" class="btn-xs" aria-pressed="false">紧凑列表</button>
-          <button id="btn-hide-noise" class="btn-xs" aria-pressed="true" hidden>隐藏噪音</button>
         </div>
       </div>
       <div id="radar-feed"></div>
-      <p id="radar-empty" class="empty" hidden>当前条件下暂无匹配公司，可尝试切换时间范围或清空筛选。</p>
+      <p id="radar-empty" class="empty" hidden>当前条件下暂无匹配公司，可尝试调整时间范围或清空多选条件。</p>
     </section>
 
     <section id="view-funding" hidden>
@@ -2009,7 +2090,9 @@ tr:last-child td { border-bottom: 0; }
       <div class="chip-bar" id="funding-chips">
         <button class="chip" data-fdays="7" aria-pressed="false">近 7 天</button>
         <button class="chip" data-fdays="30" aria-pressed="true">近 30 天</button>
+        <button class="chip" data-fdays="90" aria-pressed="false">近 90 天</button>
         <button class="chip" data-fdays="0" aria-pressed="false">全部时间</button>
+        <button class="chip" data-fdays="custom" aria-pressed="false">自定义</button>
         <span class="chip-sep"></span>
         <button class="chip" data-fdom="" aria-pressed="true">全部赛道</button>
         <button class="chip" data-fdom="AI 硬件" aria-pressed="false">AI 硬件</button>
@@ -2020,6 +2103,13 @@ tr:last-child td { border-bottom: 0; }
         <button class="chip" data-fmkt="美国" aria-pressed="false">美国</button>
         <button class="chip" data-fmkt="海外其他" aria-pressed="false">海外其他</button>
         <span id="fund-count" class="meta" style="margin-left:auto"></span>
+      </div>
+      <div id="funding-custom-dates" class="date-range-row" hidden>
+        <span>起止日期：</span>
+        <input id="f-from" type="date">
+        <span>至</span>
+        <input id="f-to" type="date">
+        <button id="f-date-clear" class="btn-xs">重置</button>
       </div>
       <div class="grid" id="funding-stats"></div>
       <div class="table-wrap">
@@ -2044,6 +2134,66 @@ tr:last-child td { border-bottom: 0; }
           <thead><tr><th>信源</th><th>类型</th><th>状态</th><th>时间跨度</th><th>累计采集</th><th>粗筛保留</th><th>粗筛淘汰</th><th>入库公司</th><th>备注 / 错误</th></tr></thead>
           <tbody id="source-rows"></tbody>
         </table>
+      </div>
+    </section>
+
+    <section id="view-settings" hidden>
+      <div class="page-head"><h1>设置</h1></div>
+      <div class="settings-grid">
+        <div class="setting-card">
+          <div class="setting-row">
+            <div><div class="setting-title">外观主题</div><div class="setting-desc">全局浅色或深色界面，保存在当前浏览器</div></div>
+            <div style="display:flex;gap:6px">
+              <button class="chip" data-set-theme="light" aria-pressed="true">浅色</button>
+              <button class="chip" data-set-theme="dark" aria-pressed="false">深色</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div><div class="setting-title">卡片显示密度</div><div class="setting-desc">统一作用于简报、项目库与我的关注</div></div>
+            <div style="display:flex;gap:6px">
+              <button class="chip" data-set-density="comfortable" aria-pressed="true">舒适卡片</button>
+              <button class="chip" data-set-density="compact" aria-pressed="false">紧凑列表</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div><div class="setting-title">默认日期范围</div><div class="setting-desc">打开项目库与资金流向时默认加载的时间窗口</div></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="chip" data-set-days="7" aria-pressed="false">近 7 天</button>
+              <button class="chip" data-set-days="30" aria-pressed="true">近 30 天</button>
+              <button class="chip" data-set-days="90" aria-pressed="false">近 90 天</button>
+              <button class="chip" data-set-days="0" aria-pressed="false">全部时间</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div><div class="setting-title">默认主体范围（多选）</div><div class="setting-desc">都不选则默认展示全部主体</div></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="chip" data-set-ent="创业团队" aria-pressed="false">创业团队</button>
+              <button class="chip" data-set-ent="大厂新品" aria-pressed="false">大厂新品</button>
+              <button class="chip" data-set-ent="个人开源" aria-pressed="false">个人开源</button>
+            </div>
+          </div>
+        </div>
+        <div id="setting-noise-card" class="setting-card" hidden>
+          <div class="setting-row">
+            <div><div class="setting-title">隐藏已标噪音</div><div class="setting-desc">在简报与项目库中隐藏已标记为噪音的公司</div></div>
+            <button id="set-hide-noise" class="chip" aria-pressed="true">已开启</button>
+          </div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div><div class="setting-title">数据与记录工具</div><div class="setting-desc">导出标注备份或清空当前浏览器的本地已读状态</div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="export-fb" class="btn-xs" hidden>导出反馈 JSON</button>
+              <button id="clear-local-read" class="btn-xs" hidden>清除本地已读</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -2118,18 +2268,55 @@ tr:last-child td { border-bottom: 0; }
 const DATA = JSON.parse(document.getElementById('atlas-data').textContent);
 const IS_LOCAL = DATA.mode === 'local';
 const FB_KEY = 'venture-atlas.feedback.v4';
-const THEME_KEY = 'venture-atlas.theme.v1';
+const PREFS_KEY = 'venture-atlas.prefs.v1';
 
-// Theme
-const root = document.documentElement;
-const themeBtn = document.getElementById('theme-toggle');
-function applyTheme(t) {
-  if (t === 'dark') { root.setAttribute('data-theme', 'dark'); themeBtn.textContent = '切换浅色'; }
-  else { root.removeAttribute('data-theme'); themeBtn.textContent = '切换深色'; }
-  try { localStorage.setItem(THEME_KEY, t); } catch {}
+const DOMAIN_SECTORS = {
+  'AI 硬件': ['具身与机器人', '穿戴与随身硬件', '世界模型与物理AI', '端侧与智能设备'],
+  'AI 应用': ['企业工作流Agent', '垂直行业应用', 'Agent安全与配套', '消费与内容应用'],
+};
+const ALL_SECTORS = [...DOMAIN_SECTORS['AI 硬件'], ...DOMAIN_SECTORS['AI 应用']];
+
+const defaultPrefs = {
+  theme: 'light',
+  density: 'comfortable',
+  defaultDays: 30,
+  defaultEntities: [],
+  hideNoise: IS_LOCAL,
+};
+let prefs = { ...defaultPrefs };
+try {
+  const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+  if (saved && typeof saved === 'object') prefs = { ...defaultPrefs, ...saved };
+} catch {}
+
+function savePrefs(patch) {
+  prefs = { ...prefs, ...patch };
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+  applyPrefsToUI();
+  renderAll();
 }
-try { if (localStorage.getItem(THEME_KEY) === 'dark') applyTheme('dark'); } catch {}
-themeBtn.onclick = () => applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+
+const root = document.documentElement;
+function applyPrefsToUI() {
+  if (prefs.theme === 'dark') root.setAttribute('data-theme', 'dark');
+  else root.removeAttribute('data-theme');
+  for (const b of document.querySelectorAll('[data-set-theme]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.setTheme === prefs.theme));
+  }
+  for (const b of document.querySelectorAll('[data-set-density]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.setDensity === prefs.density));
+  }
+  for (const b of document.querySelectorAll('[data-set-days]')) {
+    b.setAttribute('aria-pressed', String(parseInt(b.dataset.setDays, 10) === prefs.defaultDays));
+  }
+  const entSet = new Set(prefs.defaultEntities || []);
+  for (const b of document.querySelectorAll('[data-set-ent]')) {
+    b.setAttribute('aria-pressed', String(entSet.has(b.dataset.setEnt)));
+  }
+  const hn = document.getElementById('set-hide-noise');
+  hn.setAttribute('aria-pressed', String(Boolean(prefs.hideNoise)));
+  hn.textContent = prefs.hideNoise ? '已开启' : '已关闭';
+}
 
 // Mode-aware state (local SQLite vs zero-login public localStorage)
 let localStore = {};
@@ -2144,7 +2331,9 @@ for (const p of DATA.projects) {
 if (IS_LOCAL) {
   document.getElementById('open-add').hidden = false;
   document.getElementById('export-fb').hidden = false;
-  document.getElementById('btn-hide-noise').hidden = false;
+  document.getElementById('setting-noise-card').hidden = false;
+} else {
+  document.getElementById('clear-local-read').hidden = false;
 }
 
 function getFb(pid) {
@@ -2187,6 +2376,7 @@ function switchView(v) {
   document.getElementById('view-funding').hidden = v !== 'funding';
   document.getElementById('view-watched').hidden = v !== 'watched';
   document.getElementById('view-sources').hidden = v !== 'sources';
+  document.getElementById('view-settings').hidden = v !== 'settings';
   renderAll();
 }
 for (const b of document.querySelectorAll('[data-view]')) {
@@ -2195,10 +2385,14 @@ for (const b of document.querySelectorAll('[data-view]')) {
 
 // Filters state (zero dropdowns)
 const state = {
-  query: '', domain: '', focus: '', days: 30,
-  tagType: '', tagValue: '', unreadOnly: false, compact: false, hideNoise: IS_LOCAL,
-  fdays: 30, fdom: '', fmkt: '', openPid: '',
-  ptype: 'week', pkey: '',
+  query: '', domain: '',
+  entities: new Set(prefs.defaultEntities || []),
+  focusFlags: new Set(),
+  sectors: new Set(),
+  days: String(prefs.defaultDays), from: '', to: '',
+  sourceTag: '', unreadOnly: false,
+  fdays: String(prefs.defaultDays), ffrom: '', fto: '', fdom: '', fmkt: '',
+  openPid: '', ptype: 'week', pkey: '',
 };
 
 const searchEl = document.getElementById('site-search');
@@ -2212,19 +2406,79 @@ searchClear.onclick = () => {
   searchEl.value = ''; state.query = ''; searchClear.hidden = true; renderRadar();
 };
 
-for (const btn of document.querySelectorAll('#radar-chips .chip')) {
-  btn.onclick = () => {
-    if ('dom' in btn.dataset) {
-      state.domain = btn.dataset.dom;
-      for (const b of document.querySelectorAll('#radar-chips [data-dom]')) b.setAttribute('aria-pressed', String(b === btn));
-    } else if ('focus' in btn.dataset) {
-      const f = btn.dataset.focus;
-      state.focus = state.focus === f ? '' : f;
-      for (const b of document.querySelectorAll('#radar-chips [data-focus]')) b.setAttribute('aria-pressed', String(b.dataset.focus === state.focus));
-    } else if ('days' in btn.dataset) {
-      state.days = parseInt(btn.dataset.days, 10);
-      for (const b of document.querySelectorAll('#radar-chips [data-days]')) b.setAttribute('aria-pressed', String(b === btn));
+function syncRadarFilterChips() {
+  for (const b of document.querySelectorAll('#radar-row1 [data-dom]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.dom === state.domain));
+  }
+  for (const b of document.querySelectorAll('#radar-row1 [data-days]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.days === state.days));
+  }
+  document.getElementById('radar-custom-dates').hidden = state.days !== 'custom';
+  for (const b of document.querySelectorAll('#radar-row2 [data-ent]')) {
+    b.setAttribute('aria-pressed', String(state.entities.has(b.dataset.ent)));
+  }
+  for (const b of document.querySelectorAll('#radar-row2 [data-fflag]')) {
+    b.setAttribute('aria-pressed', String(state.focusFlags.has(b.dataset.fflag)));
+  }
+  const secList = state.domain ? (DOMAIN_SECTORS[state.domain] || ALL_SECTORS) : ALL_SECTORS;
+  const secWrap = document.getElementById('radar-sector-chips');
+  secWrap.innerHTML = '';
+  for (const sec of secList) {
+    const btn = document.createElement('button');
+    btn.className = 'chip';
+    btn.textContent = sec;
+    btn.setAttribute('aria-pressed', String(state.sectors.has(sec)));
+    btn.onclick = () => {
+      if (state.sectors.has(sec)) state.sectors.delete(sec); else state.sectors.add(sec);
+      syncRadarFilterChips();
+      renderRadar();
+    };
+    secWrap.appendChild(btn);
+  }
+}
+
+for (const b of document.querySelectorAll('#radar-row1 [data-dom]')) {
+  b.onclick = () => {
+    state.domain = b.dataset.dom;
+    if (state.domain) {
+      const allowed = new Set(DOMAIN_SECTORS[state.domain] || []);
+      for (const s of [...state.sectors]) if (!allowed.has(s)) state.sectors.delete(s);
     }
+    syncRadarFilterChips();
+    renderRadar();
+  };
+}
+for (const b of document.querySelectorAll('#radar-row1 [data-days]')) {
+  b.onclick = () => {
+    state.days = b.dataset.days;
+    syncRadarFilterChips();
+    renderRadar();
+  };
+}
+document.getElementById('r-from').onchange = e => { state.from = e.target.value; renderRadar(); };
+document.getElementById('r-to').onchange = e => { state.to = e.target.value; renderRadar(); };
+document.getElementById('r-date-clear').onclick = () => {
+  state.from = ''; state.to = '';
+  document.getElementById('r-from').value = '';
+  document.getElementById('r-to').value = '';
+  state.days = String(prefs.defaultDays);
+  syncRadarFilterChips();
+  renderRadar();
+};
+
+for (const b of document.querySelectorAll('#radar-row2 [data-ent]')) {
+  b.onclick = () => {
+    const val = b.dataset.ent;
+    if (state.entities.has(val)) state.entities.delete(val); else state.entities.add(val);
+    syncRadarFilterChips();
+    renderRadar();
+  };
+}
+for (const b of document.querySelectorAll('#radar-row2 [data-fflag]')) {
+  b.onclick = () => {
+    const val = b.dataset.fflag;
+    if (state.focusFlags.has(val)) state.focusFlags.delete(val); else state.focusFlags.add(val);
+    syncRadarFilterChips();
     renderRadar();
   };
 }
@@ -2234,50 +2488,100 @@ document.getElementById('btn-unread-only').onclick = () => {
   document.getElementById('btn-unread-only').setAttribute('aria-pressed', String(state.unreadOnly));
   renderRadar();
 };
-document.getElementById('btn-density').onclick = () => {
-  state.compact = !state.compact;
-  document.getElementById('btn-density').setAttribute('aria-pressed', String(state.compact));
-  renderRadar();
-};
-document.getElementById('btn-hide-noise').onclick = () => {
-  state.hideNoise = !state.hideNoise;
-  document.getElementById('btn-hide-noise').setAttribute('aria-pressed', String(state.hideNoise));
-  renderRadar();
-};
 
-function setTagFilter(type, value) {
-  state.tagType = type; state.tagValue = value;
+function setSourceFilter(value) {
+  state.sourceTag = value;
   const pill = document.getElementById('active-tag-pill');
   if (value) {
-    pill.textContent = (type === 'source' ? '信源: ' : '细分: ') + value + ' ×';
+    pill.textContent = '信源: ' + value + ' ×';
     pill.hidden = false;
   } else {
     pill.hidden = true;
   }
   renderRadar();
 }
-document.getElementById('active-tag-pill').onclick = () => setTagFilter('', '');
+document.getElementById('active-tag-pill').onclick = () => setSourceFilter('');
 
+// Funding chips + custom dates
+function syncFundingChips() {
+  for (const b of document.querySelectorAll('#funding-chips [data-fdays]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.fdays === state.fdays));
+  }
+  document.getElementById('funding-custom-dates').hidden = state.fdays !== 'custom';
+  for (const b of document.querySelectorAll('#funding-chips [data-fdom]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.fdom === state.fdom));
+  }
+  for (const b of document.querySelectorAll('#funding-chips [data-fmkt]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.fmkt === state.fmkt));
+  }
+}
 for (const btn of document.querySelectorAll('#funding-chips .chip')) {
   btn.onclick = () => {
-    if ('fdays' in btn.dataset) {
-      state.fdays = parseInt(btn.dataset.fdays, 10);
-      for (const b of document.querySelectorAll('#funding-chips [data-fdays]')) b.setAttribute('aria-pressed', String(b === btn));
-    } else if ('fdom' in btn.dataset) {
-      state.fdom = btn.dataset.fdom;
-      for (const b of document.querySelectorAll('#funding-chips [data-fdom]')) b.setAttribute('aria-pressed', String(b === btn));
-    } else if ('fmkt' in btn.dataset) {
-      state.fmkt = btn.dataset.fmkt;
-      for (const b of document.querySelectorAll('#funding-chips [data-fmkt]')) b.setAttribute('aria-pressed', String(b === btn));
-    }
+    if ('fdays' in btn.dataset) state.fdays = btn.dataset.fdays;
+    else if ('fdom' in btn.dataset) state.fdom = btn.dataset.fdom;
+    else if ('fmkt' in btn.dataset) state.fmkt = btn.dataset.fmkt;
+    syncFundingChips();
     renderFunding();
   };
 }
+document.getElementById('f-from').onchange = e => { state.ffrom = e.target.value; renderFunding(); };
+document.getElementById('f-to').onchange = e => { state.fto = e.target.value; renderFunding(); };
+document.getElementById('f-date-clear').onclick = () => {
+  state.ffrom = ''; state.fto = '';
+  document.getElementById('f-from').value = '';
+  document.getElementById('f-to').value = '';
+  state.fdays = String(prefs.defaultDays);
+  syncFundingChips();
+  renderFunding();
+};
 
-function withinDays(dateStr, days) {
-  if (!days || days <= 0 || !dateStr) return true;
+// Settings bindings
+for (const b of document.querySelectorAll('[data-set-theme]')) {
+  b.onclick = () => savePrefs({ theme: b.dataset.setTheme });
+}
+for (const b of document.querySelectorAll('[data-set-density]')) {
+  b.onclick = () => savePrefs({ density: b.dataset.setDensity });
+}
+for (const b of document.querySelectorAll('[data-set-days]')) {
+  b.onclick = () => {
+    const d = parseInt(b.dataset.setDays, 10);
+    state.days = String(d);
+    state.fdays = String(d);
+    savePrefs({ defaultDays: d });
+    syncRadarFilterChips();
+    syncFundingChips();
+  };
+}
+for (const b of document.querySelectorAll('[data-set-ent]')) {
+  b.onclick = () => {
+    const s = new Set(prefs.defaultEntities || []);
+    if (s.has(b.dataset.setEnt)) s.delete(b.dataset.setEnt); else s.add(b.dataset.setEnt);
+    state.entities = new Set(s);
+    savePrefs({ defaultEntities: [...s] });
+    syncRadarFilterChips();
+  };
+}
+document.getElementById('set-hide-noise').onclick = () => savePrefs({ hideNoise: !prefs.hideNoise });
+document.getElementById('clear-local-read').onclick = () => {
+  for (const k of Object.keys(localStore)) {
+    if (localStore[k]) localStore[k].is_read = false;
+  }
+  try { localStorage.setItem(FB_KEY, JSON.stringify(localStore)); } catch {}
+  renderAll();
+};
+
+function matchesDateFilter(dateStr, modeStr, fromStr, toStr) {
+  const dt = (dateStr || '').slice(0, 10);
+  if (!dt) return true;
+  if (modeStr === 'custom') {
+    if (fromStr && dt < fromStr) return false;
+    if (toStr && dt > toStr) return false;
+    return true;
+  }
+  const days = parseInt(modeStr, 10);
+  if (!days || days <= 0) return true;
   const ref = new Date(DATA.reference_date + 'T00:00:00Z');
-  const d = new Date(dateStr.slice(0, 10) + 'T00:00:00Z');
+  const d = new Date(dt + 'T00:00:00Z');
   if (isNaN(d.getTime())) return true;
   return (ref - d) / 86400000 <= days;
 }
@@ -2301,7 +2605,8 @@ function esc(s) {
 function buildCardElement(p) {
   const fb = getFb(p.id);
   const el = document.createElement('article');
-  el.className = 'card' + (fb.is_read ? ' is-read' : '') + (state.compact ? ' compact' : '');
+  const isCompact = prefs.density === 'compact';
+  el.className = 'card' + (fb.is_read ? ' is-read' : '') + (isCompact ? ' compact' : '');
   const domPill = p.domain === 'AI 硬件' ? 'pill-hw' : 'pill-app';
   const featHtml = p.is_featured && p.featured_reasons && p.featured_reasons.length
     ? `<span class="pill pill-feat">重点 · ${esc(p.featured_reasons[0])}</span>` : '';
@@ -2341,9 +2646,18 @@ function buildCardElement(p) {
   `;
 
   el.onclick = () => openDrawer(p.id);
-  el.querySelector('.sec-tag').onclick = e => { e.stopPropagation(); setTagFilter('sector', p.sub_sector); };
+  el.querySelector('.sec-tag').onclick = e => {
+    e.stopPropagation();
+    if (state.sectors.has(p.sub_sector)) state.sectors.delete(p.sub_sector); else state.sectors.add(p.sub_sector);
+    if (activeView !== 'radar') switchView('radar');
+    else { syncRadarFilterChips(); renderRadar(); }
+  };
   for (const st of el.querySelectorAll('.src-tag')) {
-    st.onclick = e => { e.stopPropagation(); setTagFilter('source', st.dataset.src); };
+    st.onclick = e => {
+      e.stopPropagation();
+      setSourceFilter(st.dataset.src);
+      if (activeView !== 'radar') switchView('radar');
+    };
   }
   el.querySelector('.btn-watch').onclick = e => { e.stopPropagation(); saveFb(p.id, { watched: !fb.watched }); };
   if (IS_LOCAL) {
@@ -2365,19 +2679,20 @@ function matchesSearch(p, q) {
 
 function renderRadar() {
   let unreadTotal = 0;
+  const hideNoise = IS_LOCAL && prefs.hideNoise;
   const matched = [];
   for (const p of DATA.projects) {
     const fb = getFb(p.id);
-    if (!fb.is_read && !(state.hideNoise && fb.relevance === 'noise')) unreadTotal++;
-    if (state.hideNoise && fb.relevance === 'noise') continue;
+    if (!fb.is_read && !(hideNoise && fb.relevance === 'noise')) unreadTotal++;
+    if (hideNoise && fb.relevance === 'noise') continue;
     if (state.unreadOnly && fb.is_read) continue;
-    if (!withinDays(p.updated_at || p.first_seen, state.days)) continue;
+    if (!matchesDateFilter(p.updated_at || p.first_seen, state.days, state.from, state.to)) continue;
     if (state.domain && p.domain !== state.domain) continue;
-    if (state.focus === 'startup' && p.entity_type !== '创业团队') continue;
-    if (state.focus === 'featured' && !p.is_featured) continue;
-    if (state.focus === 'funding' && !p.has_funding) continue;
-    if (state.tagType === 'sector' && p.sub_sector !== state.tagValue) continue;
-    if (state.tagType === 'source' && !(p.sources || []).includes(state.tagValue)) continue;
+    if (state.entities.size && !state.entities.has(p.entity_type)) continue;
+    if (state.focusFlags.has('featured') && !p.is_featured) continue;
+    if (state.focusFlags.has('funding') && !p.has_funding) continue;
+    if (state.sectors.size && !state.sectors.has(p.sub_sector)) continue;
+    if (state.sourceTag && !(p.sources || []).includes(state.sourceTag)) continue;
     if (!matchesSearch(p, state.query)) continue;
     matched.push(p);
   }
@@ -2549,7 +2864,7 @@ function renderBars(title, entries) {
 }
 function renderFunding() {
   const filtered = DATA.funding.events.filter(e =>
-    withinDays(e.signal_date, state.fdays) && (!state.fdom || e.domain === state.fdom) && (!state.fmkt || e.market === state.fmkt)
+    matchesDateFilter(e.signal_date, state.fdays, state.ffrom, state.fto) && (!state.fdom || e.domain === state.fdom) && (!state.fmkt || e.market === state.fmkt)
   );
   document.getElementById('funding-stats').innerHTML =
     renderBars('细分赛道分布', countMap(filtered, e => [e.sub_sector])) +
@@ -2616,11 +2931,27 @@ function renderSources() {
   `).join('');
 }
 
-// Digest view
+// Digest view (stepper + archive popover)
+const archivePop = document.getElementById('digest-archive-pop');
+const periodBtn = document.getElementById('digest-period-btn');
+periodBtn.onclick = e => {
+  e.stopPropagation();
+  const next = archivePop.hidden;
+  archivePop.hidden = !next;
+  periodBtn.setAttribute('aria-expanded', String(next));
+};
+document.addEventListener('click', e => {
+  if (!archivePop.hidden && !archivePop.contains(e.target) && e.target !== periodBtn) {
+    archivePop.hidden = true;
+    periodBtn.setAttribute('aria-expanded', 'false');
+  }
+});
+
 for (const b of document.querySelectorAll('#digest-type-chips [data-ptype]')) {
   b.onclick = () => {
     state.ptype = b.dataset.ptype;
     state.pkey = '';
+    archivePop.hidden = true;
     for (const x of document.querySelectorAll('#digest-type-chips [data-ptype]')) x.setAttribute('aria-pressed', String(x === b));
     renderDigest();
   };
@@ -2628,10 +2959,12 @@ for (const b of document.querySelectorAll('#digest-type-chips [data-ptype]')) {
 
 function renderDigest() {
   const list = (DATA.digests || {})[state.ptype] || [];
-  const keyWrap = document.getElementById('digest-key-chips');
-  keyWrap.innerHTML = '';
+  archivePop.innerHTML = '';
   if (!list.length) {
     document.getElementById('digest-title').textContent = '简报';
+    periodBtn.textContent = '暂无 ▾';
+    document.getElementById('digest-prev').disabled = true;
+    document.getElementById('digest-next').disabled = true;
     document.getElementById('digest-kpis').innerHTML = '';
     document.getElementById('digest-overview').hidden = true;
     document.getElementById('digest-highlights').innerHTML = '';
@@ -2641,15 +2974,23 @@ function renderDigest() {
   }
   document.getElementById('digest-empty').hidden = true;
   if (!state.pkey || !list.some(d => d.period_key === state.pkey)) state.pkey = list[0].period_key;
+  const idx = Math.max(0, list.findIndex(d => d.period_key === state.pkey));
+  const cur = list[idx];
+  periodBtn.textContent = (cur.period_label || cur.period_key) + ' ▾';
+  document.getElementById('digest-next').disabled = idx <= 0;
+  document.getElementById('digest-prev').disabled = idx >= list.length - 1;
+  document.getElementById('digest-next').onclick = () => { if (idx > 0) { state.pkey = list[idx - 1].period_key; renderDigest(); } };
+  document.getElementById('digest-prev').onclick = () => { if (idx < list.length - 1) { state.pkey = list[idx + 1].period_key; renderDigest(); } };
+
   for (const d of list) {
-    const btn = document.createElement('button');
-    btn.className = 'chip';
-    btn.textContent = d.period_key;
-    btn.setAttribute('aria-pressed', String(d.period_key === state.pkey));
-    btn.onclick = () => { state.pkey = d.period_key; renderDigest(); };
-    keyWrap.appendChild(btn);
+    const itemBtn = document.createElement('button');
+    itemBtn.className = 'pop-item';
+    itemBtn.setAttribute('aria-selected', String(d.period_key === cur.period_key));
+    itemBtn.innerHTML = `<span>${esc(d.period_label || d.period_key)}</span><span class="meta">${(d.metrics || {}).total || 0} 家</span>`;
+    itemBtn.onclick = () => { state.pkey = d.period_key; archivePop.hidden = true; renderDigest(); };
+    archivePop.appendChild(itemBtn);
   }
-  const cur = list.find(d => d.period_key === state.pkey) || list[0];
+
   document.getElementById('digest-title').textContent = cur.title;
   const m = cur.metrics || {};
   document.getElementById('digest-kpis').innerHTML = `
@@ -2764,6 +3105,9 @@ document.getElementById('export-fb').onclick = () => {
   a.click();
 };
 
+applyPrefsToUI();
+syncRadarFilterChips();
+syncFundingChips();
 renderAll();
 </script>
 </body>

@@ -1,47 +1,41 @@
-# 微信公众号信源接入与双模式定位说明
+# 微信公众号信源接入与主号安全配置说明
 
-## 1. 为什么不用「每日浏览器 Agent 硬抓微信」作为主链路？
+## 1. 为什么采用本地 `WeWe RSS` 桥接？
 
-用浏览器 Agent 打开单篇微信文章链接是可行的，但**作为每日批量监控主力**存在三个工程问题：
-1. 每次打开搜狗微信或公众号历史页容易触发登录/验证码风控，稳定性差；
-2. 无头浏览器启动和逐篇渲染耗时高（数十篇动辄几分钟到十几分钟）；
-3. 很难像 RSS 一样增量追踪“今天新发了哪几篇”。
+用浏览器 Agent 每天硬抓微信很容易触发登录和验证码风控；而本机通过 Docker 运行 `cooderl/wewe-rss-sqlite` 把公众号文章定时转成标准 `.atom` 订阅地址，再写入 `sources.local.json`，即可无缝进入 `radar.py collect` 的采集与公司档案归并链路。
 
 ---
 
-## 2. 三种务实且已被验证的接入方案
+## 2. 没有微信小号、只用主力微信的安全参数（已预置）
 
-### 方案 A：本地自托管微信 RSS 桥接（推荐自用）
-社区最成熟的方案是 **`cooderl/wewe-rss`**（基于微信读书接口）和 **`rachelos/we-mp-rss`**：
-- 在 Mac mini 上用 Docker 起一个本地服务（建议用微信小号扫码授权，控制刷新频率）；
-- 订阅 **阿尔法公社、智能涌现、嘉程商业评论、晚点 LatePost、机器之心** 等高价值公众号；
-- 服务会自动定时拉新并生成标准 `.atom` / `.rss` 地址，直接填进根目录 `sources.local.json`（格式见 [sources.local.example.json](../sources.local.example.json)，该文件已加入 `.gitignore`，不会误传仓库）：
+为了最大限度避免主力微信触发微信读书风控，[docker-compose.yml](../services/wewe-rss/docker-compose.yml) 已将参数压到极保守水平：
+- `UPDATE_DELAY_TIME=90s`（两次抓取之间强制等待 90 秒）
+- `CRON_EXPRESSION=15 7 * * *`（每天仅早上 7:15 自动拉取一次，绝不频繁轮询）
+- 仅监听 `127.0.0.1:4000`，不暴露公网
 
-```json
-[
-  {
-    "name": "阿尔法公社(微信RSS)",
-    "kind": "atom",
-    "group": "cn_wechat",
-    "url": "http://127.0.0.1:4000/feeds/MP_WXS_EXAMPLE.atom"
-  }
-]
+**使用建议**：首次配置先只订阅 **5–8 个核心一级市场/硬科技号**（如阿尔法公社、智能涌现、嘉程商业评论、晚点 LatePost、机器之心），不要一次性塞几十个号。
+
+---
+
+## 3. 启动与扫码步骤
+
+1. 确保 Mac 上的 **Docker Desktop** 已运行，然后启动服务：
+   ```sh
+   docker compose -f services/wewe-rss/docker-compose.yml up -d
+   ```
+2. 浏览器打开 `http://127.0.0.1:4000/`，填入 `services/wewe-rss/.env` 中的 `WEWE_AUTH_CODE` 登录管理页；
+3. 点「账号管理 → 添加账号」，用微信扫一次码授权（微信读书登录态）；
+4. 点「公众号源 → 添加」，粘贴任一篇该公众号的历史文章链接即可添加订阅；
+5. 复制 [sources.local.example.json](../sources.local.example.json) 为根目录 `sources.local.json`（已加入 `.gitignore`），运行：
+   ```sh
+   python3 radar.py collect
+   ```
+   即可把订阅的公众号更新自动并入投迹。
+
+## 4. 临时单篇补录（无需等定时任务）
+
+平时刷微信看到单篇好文章，可直接运行：
+```sh
+python3 radar.py add "https://mp.weixin.qq.com/s/..."
 ```
-
-之后运行 `python3 radar.py collect` 即可把公众号文章与现有全球信源走同一套粗筛、精读与公司实体归并管道。
-
-### 方案 B：公开服务商用数据接口（对标 AIHOT）
-参考 `KKKKhazix/AIHOT` 的 `mp_account` 类型，如果未来公开部署需要长期无人值守，可接入按次计费的第三方公众号文章聚合 API，同样通过 `sources.local.json` 或专用 adapter 注入。
-
-### 方案 C：零配置兜底（单篇剪藏入库）
-平时在微信里刷到某篇好文章，无需等定时任务，直接粘贴文章链接即可入库并归并进对应公司档案：
-- 命令行：`python3 radar.py add "https://mp.weixin.qq.com/s/..."`
-- 本地看板：点击左下角 **`+ 收录链接`** 直接粘贴 URL 提交。
-
----
-
-## 3. 私人看板 vs 公开网页：免登录双模式设计
-
-无需为了“已读/未读”和“标为噪音”去开发账号登录系统，通过同一套模板的**双模式渲染**解决：
-- **自用工作台模式（`python3 radar.py serve`）**：绑定本机 `127.0.0.1:8765`。你每天在浏览器里点「关注」「已读」「值得跟进 / 标为噪音」「卡片待改」以及 `+ 收录链接`，全部**实时写入 `var/radar.sqlite3`**，无需登录也无需手动导入导出。
-- **公开只读展示模式（`python3 radar.py export --out pilot/radar.html`）**：导出纯静态 HTML（可部署到小服务器展示）。自动隐藏内部投研标噪与待改按钮，访客的轻量「关注 / 已读」仅保存在其各自浏览器 `localStorage`，不收集任何个人信息。
+或在本地工作台（`python3 radar.py serve`）点左下角 **`+ 收录链接`**。
