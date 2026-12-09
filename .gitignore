@@ -1,9 +1,12 @@
 __pycache__/
 *.pyc
 .DS_Store
+.env
 var/*.sqlite3
 var/*.sqlite3-*
 var/radar_export.json
+var/daily.log
 sources.local.json
 /tmp/
+
 

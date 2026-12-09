@@ -1,8 +1,10 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -165,6 +167,35 @@ class RadarTests(unittest.TestCase):
         }
         self.assertEqual(radar.parse_json_response(radar.extract_anthropic_text(resp)), [{"url": "https://a.com", "keep": True}])
 
+    def test_dotenv_and_deepseek_provider(self):
+        with tempfile.TemporaryDirectory() as td:
+            env_file = Path(td) / ".env"
+            env_file.write_text('DEEPSEEK_API_KEY="sk-ds-test"\nATLAS_MEMO_MODEL=deepseek-reasoner\n', encoding="utf-8")
+            clean_env = {"ANTHROPIC_API_KEY": "sk-an", "ANTHROPIC_BASE_URL": "https://api.kimi.com"}
+            with patch.dict(os.environ, clean_env, clear=True):
+                radar.load_dotenv(env_file)
+                cfg_screen = radar.resolve_llm_config("screen")
+                cfg_memo = radar.resolve_llm_config("memo")
+                self.assertEqual((cfg_screen["provider"], cfg_screen["protocol"], cfg_screen["model"]),
+                                 ("deepseek", "openai", "deepseek-chat"))
+                self.assertEqual(cfg_screen["endpoint"], "https://api.deepseek.com/chat/completions")
+                self.assertEqual(cfg_memo["model"], "deepseek-reasoner")
+
+                fake_stdout = json.dumps({
+                    "choices": [{"message": {"content": '```json\n{"summary": "本期聚焦具身智能。"}\n```'}}],
+                    "usage": {"prompt_tokens": 120, "completion_tokens": 35},
+                }).encode("utf-8")
+                fake_proc = subprocess.CompletedProcess([], 0, stdout=fake_stdout, stderr=b"")
+                with patch("subprocess.run", return_value=fake_proc):
+                    parsed, meta = radar._call_llm_http("digest", "sys", "usr", items_count=3)
+                self.assertEqual(parsed, {"summary": "本期聚焦具身智能。"})
+                self.assertEqual((meta["input_tokens"], meta["output_tokens"], meta["model"]), (120, 35, "deepseek-chat"))
+
+            # Anthropic fallback when DEEPSEEK_API_KEY is absent
+            with patch.dict(os.environ, clean_env, clear=True):
+                cfg_an = radar.resolve_llm_config("screen")
+                self.assertEqual((cfg_an["provider"], cfg_an["protocol"]), ("anthropic", "anthropic"))
+
     def test_entity_merge_media_guard_and_idempotency(self):
         card1 = {
             "project_name": "Kestrel Bot",
@@ -226,15 +257,22 @@ class RadarTests(unittest.TestCase):
             self.assertNotIn("<select", public_html)
             self.assertIn('"mode": "public"', public_html)
             for required in (
+                "简报", "日报", "周报", "月报", "复制 Markdown", "drawer-memo",
                 "项目库", "资金流向", "我的关注", "细分赛道分布", "投资轮次", "高频投资方",
                 "产品形态与业务", "company-drawer", "site-search", "汉阳科技"
             ):
                 self.assertIn(required, public_html)
 
+            digests = radar.generate_digests(self.db, period="all", use_llm=False)
+            self.assertEqual({d["period_type"] for d in digests}, {"day", "week", "month"})
+            payload_with_digest = radar.build_export_payload(self.db, mode="public")
+            self.assertEqual(len(payload_with_digest["digests"]["week"]), 1)
+            self.assertIn("汉阳科技", payload_with_digest["digests"]["week"][0]["markdown"])
+
             local_html = radar.render_html(radar.build_export_payload(self.db, mode="local"))
             self.assertIn('"mode": "local"', local_html)
 
-            # Test local HTTP server GET / and POST /api/feedback
+            # Test local HTTP server GET /, POST /api/feedback, and POST /api/memo
             db_file = Path(td) / "test_srv.sqlite3"
             disk_db = sqlite3.connect(db_file)
             radar.ensure_schema(disk_db)
@@ -256,14 +294,33 @@ class RadarTests(unittest.TestCase):
                 )
                 resp = json.loads(urllib.request.urlopen(req, timeout=5).read().decode("utf-8"))
                 self.assertTrue(resp["ok"])
+
+                mock_memo_res = {
+                    "thesis": "北美扫雪机器人出海标杆，1+N 复用底盘提高季节利用率。",
+                    "product_edge": "扫雪重型底盘兼容割草吹叶模块。",
+                    "commercial_status": "众筹超360万美元，复购成本待核验。",
+                    "interview_questions": ["冬季退货率？", "渠道毛利？", "商用回款？", "售后半径？", "竞品壁垒？"],
+                }
+                with patch("radar.fetch_readable_context", return_value=("ctx", True)), \
+                     patch("radar.call_llm", return_value=mock_memo_res):
+                    mreq = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/memo",
+                        data=json.dumps({"project_id": pid}).encode("utf-8"),
+                        headers={"content-type": "application/json"},
+                        method="POST",
+                    )
+                    mresp = json.loads(urllib.request.urlopen(mreq, timeout=5).read().decode("utf-8"))
+                self.assertIn("约聊必问清单", mresp["markdown"])
             finally:
                 srv.shutdown()
                 srv.server_close()
 
             check_db = sqlite3.connect(db_file)
             fb_row = check_db.execute("SELECT watched, is_read, relevance, note FROM feedback WHERE project_id=?", (pid,)).fetchone()
+            memo_row = check_db.execute("SELECT markdown FROM memos WHERE project_id=?", (pid,)).fetchone()
             check_db.close()
             self.assertEqual(fb_row, (1, 1, "follow", "约聊"))
+            self.assertIn("北美扫雪机器人出海标杆", memo_row[0])
 
 
 if __name__ == "__main__":

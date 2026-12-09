@@ -24,7 +24,8 @@ DEFAULT_DB = ROOT / "var/radar.sqlite3"
 DEFAULT_EXPORT_JSON = ROOT / "var/radar_export.json"
 DEFAULT_HTML = ROOT / "pilot/radar.html"
 LOCAL_SOURCES_FILE = ROOT / "sources.local.json"
-USER_AGENT = "VentureAtlas/3.0 (+https://example.local)"
+ENV_FILE = ROOT / ".env"
+USER_AGENT = "VentureAtlas/3.5 (+https://example.local)"
 
 SUB_SECTORS = (
     "具身与机器人",
@@ -130,6 +131,23 @@ CREATE TABLE IF NOT EXISTS llm_runs(
     duration_ms INTEGER,
     status TEXT NOT NULL,
     message TEXT
+);
+CREATE TABLE IF NOT EXISTS digests(
+    period_type TEXT NOT NULL,
+    period_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    highlights_json TEXT NOT NULL,
+    funding_summary TEXT NOT NULL,
+    metrics_json TEXT NOT NULL,
+    markdown TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(period_type, period_key)
+);
+CREATE TABLE IF NOT EXISTS memos(
+    project_id TEXT PRIMARY KEY,
+    markdown TEXT NOT NULL,
+    updated_at TEXT NOT NULL
 );
 """
 
@@ -626,20 +644,120 @@ def parse_json_response(text):
     raise ValueError(f"无法从模型输出解析 JSON: {cleaned[:200]}")
 
 
+def load_dotenv(path=ENV_FILE):
+    """Load simple KEY=VALUE lines from .env without overriding existing environment variables."""
+    p = Path(path)
+    if not p.exists():
+        return
+    for raw_line in p.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip()
+        if len(v) >= 2 and ((v[0] == v[-1] == '"') or (v[0] == v[-1] == "'")):
+            v = v[1:-1]
+        if k:
+            os.environ.setdefault(k, v)
+
+
+def resolve_llm_config(stage="enrich"):
+    """Resolve LLM API protocol, endpoint, key, and model (DeepSeek-first in auto mode)."""
+    pref = (os.environ.get("ATLAS_LLM_PROVIDER") or "auto").strip().lower()
+    ds_key = (os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+    oa_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    an_key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
+
+    if pref == "auto":
+        if ds_key:
+            provider = "deepseek"
+        elif oa_key:
+            provider = "openai"
+        elif an_key:
+            provider = "anthropic"
+        else:
+            raise RuntimeError("缺少 DEEPSEEK_API_KEY、OPENAI_API_KEY 或 ANTHROPIC_API_KEY")
+    else:
+        provider = pref
+
+    stage_key = f"ATLAS_{(stage or 'llm').strip().upper()}_MODEL"
+    override_model = (os.environ.get(stage_key) or os.environ.get("ATLAS_LLM_MODEL") or "").strip()
+
+    if provider == "deepseek":
+        if not ds_key:
+            raise RuntimeError("缺少 DEEPSEEK_API_KEY 环境变量")
+        base = (os.environ.get("DEEPSEEK_BASE_URL") or "https://api.deepseek.com").strip().rstrip("/")
+        endpoint = base if base.endswith("/chat/completions") else (base + "/chat/completions")
+        return {
+            "protocol": "openai",
+            "provider": "deepseek",
+            "endpoint": endpoint,
+            "api_key": ds_key,
+            "model": override_model or "deepseek-chat",
+        }
+    if provider == "openai":
+        if not oa_key:
+            raise RuntimeError("缺少 OPENAI_API_KEY 环境变量")
+        base = (os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").strip().rstrip("/")
+        endpoint = base if base.endswith("/chat/completions") else (base + "/chat/completions")
+        return {
+            "protocol": "openai",
+            "provider": "openai",
+            "endpoint": endpoint,
+            "api_key": oa_key,
+            "model": override_model or "gpt-4o-mini",
+        }
+    if provider == "anthropic":
+        base = (os.environ.get("ANTHROPIC_BASE_URL") or "").strip().rstrip("/")
+        if not base or not an_key:
+            raise RuntimeError("缺少 ANTHROPIC_BASE_URL 或 ANTHROPIC_API_KEY 环境变量")
+        endpoint = base + ("/messages" if base.endswith("/v1") else "/v1/messages")
+        return {
+            "protocol": "anthropic",
+            "provider": "anthropic",
+            "endpoint": endpoint,
+            "api_key": an_key,
+            "model": override_model or "kimi-for-coding",
+        }
+    raise ValueError(f"不支持的 LLM 提供商: {provider}")
+
+
 def _call_llm_http(stage, system_prompt, user_prompt, items_count=1, max_tokens=4096):
-    """Execute Anthropic-compatible LLM HTTP request (thread-safe, no DB access)."""
-    base = os.environ.get("ANTHROPIC_BASE_URL", "").strip().rstrip("/")
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    model = os.environ.get("ATLAS_LLM_MODEL", "kimi-for-coding").strip() or "kimi-for-coding"
-    if not base or not key:
-        raise RuntimeError("缺少 ANTHROPIC_BASE_URL 或 ANTHROPIC_API_KEY 环境变量")
-    endpoint = base + ("/messages" if base.endswith("/v1") else "/v1/messages")
-    payload = json.dumps({
-        "model": model,
-        "max_tokens": max_tokens,
-        "system": system_prompt,
-        "messages": [{"role": "user", "content": user_prompt}],
-    }, ensure_ascii=False)
+    """Execute DeepSeek/OpenAI or Anthropic-compatible LLM HTTP request (thread-safe, no DB access)."""
+    cfg = resolve_llm_config(stage)
+    model = cfg["model"]
+    endpoint = cfg["endpoint"]
+    key = cfg["api_key"]
+    protocol = cfg["protocol"]
+
+    if protocol == "openai":
+        headers = ["-H", "content-type: application/json", "-H", f"Authorization: Bearer {key}"]
+        payload = json.dumps({
+            "model": model,
+            "max_tokens": max_tokens,
+            "temperature": 0.2,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }, ensure_ascii=False)
+    else:
+        headers = [
+            "-H", "content-type: application/json",
+            "-H", f"x-api-key: {key}",
+            "-H", "anthropic-version: 2023-06-01",
+        ]
+        payload = json.dumps({
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": system_prompt,
+            "messages": [{"role": "user", "content": user_prompt}],
+        }, ensure_ascii=False)
 
     t0 = time.monotonic()
     in_tok = out_tok = 0
@@ -647,13 +765,7 @@ def _call_llm_http(stage, system_prompt, user_prompt, items_count=1, max_tokens=
         last_err = None
         for attempt in range(2):
             proc = subprocess.run(
-                [
-                    "curl", "-sS", "--max-time", "180", "-X", "POST", endpoint,
-                    "-H", "content-type: application/json",
-                    "-H", f"x-api-key: {key}",
-                    "-H", "anthropic-version: 2023-06-01",
-                    "-d", "@-",
-                ],
+                ["curl", "-sS", "--max-time", "180", "-X", "POST", endpoint, *headers, "-d", "@-"],
                 input=payload.encode("utf-8"),
                 capture_output=True,
                 check=False,
@@ -669,9 +781,16 @@ def _call_llm_http(stage, system_prompt, user_prompt, items_count=1, max_tokens=
         if resp.get("type") == "error" or "error" in resp:
             raise RuntimeError(dump_json(resp.get("error", resp)))
         usage = resp.get("usage") or {}
-        in_tok = int(usage.get("input_tokens") or 0)
-        out_tok = int(usage.get("output_tokens") or 0)
-        text = extract_anthropic_text(resp)
+        if protocol == "openai":
+            in_tok = int(usage.get("prompt_tokens") or 0)
+            out_tok = int(usage.get("completion_tokens") or 0)
+            choices = resp.get("choices") or []
+            msg = choices[0].get("message") if choices else {}
+            text = ((msg or {}).get("content") or "").strip()
+        else:
+            in_tok = int(usage.get("input_tokens") or 0)
+            out_tok = int(usage.get("output_tokens") or 0)
+            text = extract_anthropic_text(resp)
         if not text:
             raise ValueError("模型未返回 text 内容")
         parsed = parse_json_response(text)
@@ -1206,6 +1325,223 @@ def import_feedback(db, file_path):
     return saved
 
 
+DIGEST_SYSTEM = """你是早期科技投资团队的研究主编，请把本期统计好的项目与融资样本写成一段克制、准确、无废话的中文简报导语。
+严格遵守：
+1. 只基于输入给出的统计和项目事实，禁止编造任何未给出的数字、公司名或机构名。
+2. 输出单个合法 JSON 对象：{"summary": "2-3句（90-150字）本期重点观察，点出硬件/应用主线特征与资金流向重点"}"""
+
+MEMO_SYSTEM = """你是服务早期投资团队的高级分析师，请为单个项目生成一份精炼的「1 页初筛备忘录」，帮助投资人决定是否约聊创始人。
+严格遵守：
+1. 所有事实必须源于输入材料；没有披露商业数据、定价或客户数时必须明确写“未披露/待核验”，严禁编造。
+2. 只输出单个合法 JSON 对象：
+{
+  "thesis": "一句话投资假设（≤50字，为什么值得看）",
+  "product_edge": "产品核心机制与相对现有方案的潜在差异（2-3句）",
+  "commercial_status": "已知商业进展、付费/试点情况及最核心的证据缺口（2-3句）",
+  "interview_questions": ["约聊创始人必问的5个具体、尖锐的问题（字符串数组）"]
+}"""
+
+
+def _period_key(date_str, ptype):
+    d_str = (date_str or "")[:10]
+    if ptype == "day":
+        return d_str if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d_str) else ""
+    if ptype == "week":
+        return _week_bucket(d_str) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d_str) else ""
+    if ptype == "month":
+        return d_str[:7] if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d_str) else ""
+    return ""
+
+
+def _period_title(ptype, pkey):
+    if ptype == "day":
+        return f"投迹日报 · {pkey}"
+    if ptype == "week":
+        return f"投迹周报 · {pkey}"
+    return f"投迹月报 · {pkey}"
+
+
+def generate_digests(db, period="all", use_llm=True, limit_periods=6):
+    """Build daily/weekly/monthly digests from projects and signals with graceful deterministic fallback."""
+    payload = build_export_payload(db, mode="local")
+    projects = payload["projects"]
+    period_types = ["day", "week", "month"] if period == "all" else [period]
+    ts = now_iso()
+    generated = []
+
+    for ptype in period_types:
+        if ptype not in ("day", "week", "month"):
+            raise ValueError(f"未知简报周期: {ptype}")
+        grouped = defaultdict(list)
+        for p in projects:
+            keys_for_proj = set()
+            for s in (p.get("signals") or []):
+                k = _period_key(s.get("signal_date"), ptype)
+                if k:
+                    keys_for_proj.add(k)
+            if not keys_for_proj:
+                k = _period_key(p.get("updated_at") or p.get("first_seen"), ptype)
+                if k:
+                    keys_for_proj.add(k)
+            for k in keys_for_proj:
+                grouped[k].append(p)
+
+        for pkey in sorted(grouped.keys(), reverse=True)[:limit_periods]:
+            items = grouped[pkey]
+            hw_cnt = sum(1 for p in items if p["domain"] == "AI 硬件")
+            app_cnt = sum(1 for p in items if p["domain"] == "AI 应用")
+            startup_cnt = sum(1 for p in items if p["entity_type"] == "创业团队")
+            period_funding = [
+                e for e in payload["funding"]["events"]
+                if _period_key(e.get("signal_date"), ptype) == pkey
+            ]
+            sector_counts = Counter(p["sub_sector"] for p in items).most_common(4)
+            fund_sector_counts = Counter(e["sub_sector"] for e in period_funding).most_common(3)
+
+            ranked = sorted(
+                items,
+                key=lambda p: (
+                    0 if p["entity_type"] == "创业团队" else 1,
+                    0 if p.get("is_featured") else 1,
+                    0 if p.get("has_funding") else 1,
+                    -int(p.get("source_count") or 1),
+                    p.get("updated_at") or "",
+                ),
+            )
+            highlights = []
+            for p in ranked[:6]:
+                highlights.append({
+                    "id": p["id"],
+                    "name": p["name"],
+                    "domain": p["domain"],
+                    "sub_sector": p["sub_sector"],
+                    "entity_type": p["entity_type"],
+                    "one_liner": p.get("one_liner") or p["lead"][:40],
+                    "featured_reasons": p.get("featured_reasons") or [],
+                    "has_funding": bool(p.get("has_funding")),
+                    "updated_at": (p.get("updated_at") or "")[:10],
+                })
+
+            top_sec_str = "、".join(f"{k}({v})" for k, v in sector_counts) or "暂无"
+            if period_funding:
+                fund_sec_str = "、".join(f"{k}({v}笔)" for k, v in fund_sector_counts)
+                funding_summary = f"样本内共观测到 {len(period_funding)} 笔融资，集中在 {fund_sec_str}。"
+            else:
+                funding_summary = "本期样本内暂无新增融资事件。"
+
+            fallback_summary = (
+                f"本期共收录 {len(items)} 家公司（AI 硬件 {hw_cnt} 家、AI 应用 {app_cnt} 家，其中独立创业团队 {startup_cnt} 家），"
+                f"热点细分集中于 {top_sec_str}。{funding_summary}"
+            )
+            summary = fallback_summary
+            if use_llm:
+                try:
+                    brief_input = {
+                        "period": pkey,
+                        "counts": {"total": len(items), "hw": hw_cnt, "app": app_cnt, "startups": startup_cnt, "funding": len(period_funding)},
+                        "top_sectors": sector_counts,
+                        "highlights": [{"name": h["name"], "domain": h["domain"], "sub_sector": h["sub_sector"], "one_liner": h["one_liner"]} for h in highlights],
+                        "funding": [{"name": e["project_name"], "sub_sector": e["sub_sector"], "round": e["round"], "amount": e["amount_raw"]} for e in period_funding[:8]],
+                    }
+                    llm_res = call_llm(db, "digest", DIGEST_SYSTEM, json.dumps(brief_input, ensure_ascii=False), items_count=len(items), max_tokens=1024)
+                    if isinstance(llm_res, dict) and (llm_res.get("summary") or "").strip():
+                        summary = llm_res["summary"].strip()
+                except Exception:
+                    summary = fallback_summary
+
+            title = _period_title(ptype, pkey)
+            metrics = {
+                "total": len(items), "hw": hw_cnt, "app": app_cnt,
+                "startups": startup_cnt, "funding_count": len(period_funding),
+                "top_sectors": sector_counts,
+            }
+            md_lines = [
+                f"# {title}",
+                "",
+                f"- **覆盖规模**：{len(items)} 家公司（AI 硬件 {hw_cnt} / AI 应用 {app_cnt}，创业团队 {startup_cnt} 家） · 样本内融资 {len(period_funding)} 笔",
+                f"- **本期概览**：{summary}",
+                f"- **资金动向**：{funding_summary}",
+                "",
+                "## 本期重点项目",
+            ]
+            for h in highlights:
+                tags = f"[{h['domain']} · {h['sub_sector']}]"
+                reasons = f"（{' / '.join(h['featured_reasons'])}）" if h["featured_reasons"] else ""
+                md_lines.append(f"- **{h['name']}** {tags}{reasons}：{h['one_liner']}")
+            if period_funding:
+                md_lines.extend(["", "## 本期融资速览"])
+                for e in period_funding[:10]:
+                    inv = "、".join(e["investors"]) if e.get("investors") else "未披露"
+                    md_lines.append(f"- {e['signal_date']} · **{e['project_name']}**（{e['sub_sector']}）| {e['round']} · {e['amount_raw']} | 投资方：{inv}")
+            markdown = "\n".join(md_lines)
+
+            with db:
+                db.execute(
+                    """INSERT INTO digests(period_type, period_key, title, summary, highlights_json, funding_summary, metrics_json, markdown, created_at)
+                       VALUES(?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(period_type, period_key) DO UPDATE
+                       SET title=excluded.title, summary=excluded.summary, highlights_json=excluded.highlights_json,
+                           funding_summary=excluded.funding_summary, metrics_json=excluded.metrics_json,
+                           markdown=excluded.markdown, created_at=excluded.created_at""",
+                    (ptype, pkey, title, summary, dump_json(highlights), funding_summary, dump_json(metrics), markdown, ts),
+                )
+            generated.append({"period_type": ptype, "period_key": pkey, "companies": len(items), "funding": len(period_funding)})
+    return generated
+
+
+def generate_memo(db, project_id):
+    """Generate and persist a 1-page research memo for a single project."""
+    row = db.execute(
+        """SELECT id, name, aliases_json, canonical_url, domain, sub_sector, market, one_liner, entity_type, lead, open_question
+           FROM projects WHERE id=?""",
+        (project_id,),
+    ).fetchone()
+    if not row:
+        raise ValueError(f"未找到项目: {project_id}")
+    pid, name, ali_json, canon_url, dom, sub_sec, mkt, one_liner, ent_type, lead, open_q = row
+    sigs = db.execute(
+        """SELECT signal_date, source, signal_type, summary, evidence_url, funding_json
+           FROM signals WHERE project_id=? ORDER BY signal_date DESC, id DESC""",
+        (pid,),
+    ).fetchall()
+    extra_ctx = ""
+    if canon_url and canon_url.startswith(("http://", "https://")):
+        extra_ctx, _ = fetch_readable_context(canon_url, name, one_liner, {})
+
+    prompt_payload = {
+        "name": name, "aliases": json.loads(ali_json), "canonical_url": canon_url,
+        "domain": dom, "sub_sector": sub_sec, "market": mkt, "entity_type": ent_type,
+        "one_liner": one_liner, "lead": lead, "open_question": open_q,
+        "signals": [
+            {"date": s[0], "source": s[1], "type": s[2], "summary": s[3], "url": s[4], "funding": json.loads(s[5]) if s[5] else None}
+            for s in sigs
+        ],
+        "official_page_excerpt": extra_ctx[:2600] if extra_ctx else "",
+    }
+    res = call_llm(db, "memo", MEMO_SYSTEM, json.dumps(prompt_payload, ensure_ascii=False), items_count=1, max_tokens=2048)
+    qs = [q.strip() for q in (res.get("interview_questions") or []) if isinstance(q, str) and q.strip()][:5]
+    lines = [
+        f"# {name} · 1 页初筛备忘录",
+        "",
+        f"- **一句话假设**：{(res.get('thesis') or '').strip()}",
+        f"- **产品与差异化**：{(res.get('product_edge') or '').strip()}",
+        f"- **商业进展与缺口**：{(res.get('commercial_status') or '').strip()}",
+        "",
+        "## 约聊必问清单",
+    ]
+    for idx, q in enumerate(qs, 1):
+        lines.append(f"{idx}. {q}")
+    markdown = "\n".join(lines)
+    ts = now_iso()
+    with db:
+        db.execute(
+            """INSERT INTO memos(project_id, markdown, updated_at) VALUES(?,?,?)
+               ON CONFLICT(project_id) DO UPDATE SET markdown=excluded.markdown, updated_at=excluded.updated_at""",
+            (pid, markdown, ts),
+        )
+    return {"project_id": pid, "markdown": markdown, "updated_at": ts}
+
+
 def build_export_payload(db, mode="public"):
     """Build complete data payload for radar_export.json, pilot/radar.html, and local server."""
     feedback_map = {
@@ -1220,6 +1556,10 @@ def build_export_payload(db, mode="public"):
         for pid, watched, is_read, rel, issue, note, updated in db.execute(
             "SELECT project_id, watched, is_read, relevance, card_issue, note, updated_at FROM feedback"
         ).fetchall()
+    }
+    memo_map = {
+        pid: {"markdown": md, "updated_at": upd}
+        for pid, md, upd in db.execute("SELECT project_id, markdown, updated_at FROM memos").fetchall()
     }
     signals_by_proj = defaultdict(list)
     funding_events = []
@@ -1307,8 +1647,27 @@ def build_export_payload(db, mode="public"):
             "first_seen": first_s,
             "updated_at": upd,
             "signals": sigs,
+            "memo": memo_map.get(pid),
             "feedback": feedback_map.get(pid) if mode == "local" else None,
         })
+
+    digests_by_type = {"day": [], "week": [], "month": []}
+    for ptype, pkey, title, summary, hjson, fsum, mjson, md, c_at in db.execute(
+        """SELECT period_type, period_key, title, summary, highlights_json, funding_summary, metrics_json, markdown, created_at
+           FROM digests ORDER BY period_key DESC"""
+    ).fetchall():
+        if ptype in digests_by_type:
+            digests_by_type[ptype].append({
+                "period_type": ptype,
+                "period_key": pkey,
+                "title": title,
+                "summary": summary,
+                "highlights": json.loads(hjson),
+                "funding_summary": fsum,
+                "metrics": json.loads(mjson),
+                "markdown": md,
+                "created_at": c_at,
+            })
 
     latest_runs = {}
     for tm, src, status, found, added, msg in db.execute(
@@ -1355,6 +1714,7 @@ def build_export_payload(db, mode="public"):
         "generated_at": now_iso(),
         "reference_date": today_str(),
         "projects": projects,
+        "digests": digests_by_type,
         "funding": {"events": funding_events},
         "sources": source_funnel,
         "llm_summary": llm_summary,
@@ -1550,6 +1910,11 @@ th { background: var(--surface-soft); font-weight: 600; font-size: 12px; color: 
 tr:last-child td { border-bottom: 0; }
 .link-btn { border: 0; background: transparent; padding: 0; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; text-align: left; }
 .modal-card { width: min(460px, 92vw); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow-panel); margin: auto; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; max-width: 860px; }
+.kpi-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 15px; box-shadow: var(--shadow); }
+.kpi-val { font-size: 22px; font-weight: 660; letter-spacing: -0.02em; margin-top: 2px; }
+.digest-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 14px; max-width: 860px; }
+.memo-pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; line-height: 1.7; color: var(--ink-body); background: var(--surface-soft); padding: 12px 14px; border-radius: 9px; margin: 8px 0 0; }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
 [hidden] { display: none !important; }
 @media (max-width: 820px) {
@@ -1569,7 +1934,8 @@ tr:last-child td { border-bottom: 0; }
       <div class="brand-sub">AI 硬件与应用雷达</div>
     </div>
     <nav class="nav" aria-label="主视图">
-      <button class="nav-item active" data-view="radar"><span>项目库</span><span id="nav-unread" class="unread-pill" hidden></span></button>
+      <button class="nav-item active" data-view="digest"><span>简报</span></button>
+      <button class="nav-item" data-view="radar"><span>项目库</span><span id="nav-unread" class="unread-pill" hidden></span></button>
       <button class="nav-item" data-view="funding"><span>资金流向</span></button>
       <button class="nav-item" data-view="watched"><span>我的关注</span></button>
     </nav>
@@ -1583,7 +1949,26 @@ tr:last-child td { border-bottom: 0; }
   </aside>
 
   <main class="main">
-    <section id="view-radar">
+    <section id="view-digest">
+      <div class="page-head">
+        <h1 id="digest-title">简报</h1>
+        <button id="copy-digest-md" class="btn-xs">复制 Markdown</button>
+      </div>
+      <div class="chip-bar" id="digest-type-chips">
+        <button class="chip" data-ptype="day" aria-pressed="false">日报</button>
+        <button class="chip" data-ptype="week" aria-pressed="true">周报</button>
+        <button class="chip" data-ptype="month" aria-pressed="false">月报</button>
+        <span class="chip-sep"></span>
+        <div id="digest-key-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div id="digest-kpis" class="kpi-grid"></div>
+      <div id="digest-overview" class="digest-box" hidden></div>
+      <div id="digest-highlights" class="cards" style="max-width:860px;margin-bottom:18px"></div>
+      <div id="digest-funding-box" class="digest-box" hidden></div>
+      <p id="digest-empty" class="empty" hidden>尚未生成该周期简报，请先运行 python3 radar.py digest --period all。</p>
+    </section>
+
+    <section id="view-radar" hidden>
       <div class="search-wrap">
         <input id="site-search" class="search-input" type="search" placeholder="搜索公司名、一句话定位、细分赛道、投资方…">
         <button id="search-clear" class="search-clear" hidden aria-label="清空搜索">×</button>
@@ -1698,6 +2083,17 @@ tr:last-child td { border-bottom: 0; }
       <h3>重要历史动态</h3>
       <ol id="drawer-timeline" class="timeline"></ol>
     </div>
+    <div id="drawer-memo-sec" class="drawer-section">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <h3 style="margin:0">初筛备忘录</h3>
+        <div style="display:flex;gap:6px">
+          <button id="drawer-memo-copy" class="btn-xs" hidden>复制备忘录</button>
+          <button id="drawer-memo-gen" class="btn-xs" hidden>生成 1 页备忘录</button>
+        </div>
+      </div>
+      <div id="drawer-memo-status" class="meta"></div>
+      <div id="drawer-memo-body" class="memo-pre" hidden></div>
+    </div>
   </aside>
 </div>
 
@@ -1780,12 +2176,13 @@ if ((DATA.sources || []).some(s => s.last_status === '失败')) {
 }
 
 // Navigation
-let activeView = 'radar';
+let activeView = 'digest';
 function switchView(v) {
   activeView = v;
   for (const b of document.querySelectorAll('[data-view]')) {
     b.classList.toggle('active', b.dataset.view === v);
   }
+  document.getElementById('view-digest').hidden = v !== 'digest';
   document.getElementById('view-radar').hidden = v !== 'radar';
   document.getElementById('view-funding').hidden = v !== 'funding';
   document.getElementById('view-watched').hidden = v !== 'watched';
@@ -1801,6 +2198,7 @@ const state = {
   query: '', domain: '', focus: '', days: 30,
   tagType: '', tagValue: '', unreadOnly: false, compact: false, hideNoise: IS_LOCAL,
   fdays: 30, fdom: '', fmkt: '', openPid: '',
+  ptype: 'week', pkey: '',
 };
 
 const searchEl = document.getElementById('site-search');
@@ -2047,7 +2445,55 @@ function openDrawer(pid) {
   }).join('');
 
   syncDrawerControls(pid);
+  renderDrawerMemo(p);
   drawerWrap.hidden = false;
+}
+
+function renderDrawerMemo(p) {
+  const genBtn = document.getElementById('drawer-memo-gen');
+  const copyBtn = document.getElementById('drawer-memo-copy');
+  const statusEl = document.getElementById('drawer-memo-status');
+  const bodyEl = document.getElementById('drawer-memo-body');
+  const memo = p.memo;
+  statusEl.textContent = '';
+  genBtn.hidden = !IS_LOCAL;
+  if (memo && memo.markdown) {
+    bodyEl.textContent = memo.markdown;
+    bodyEl.hidden = false;
+    copyBtn.hidden = false;
+    genBtn.textContent = '重新生成';
+    copyBtn.onclick = () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(memo.markdown).catch(() => {});
+      copyBtn.textContent = '已复制';
+      setTimeout(() => { copyBtn.textContent = '复制备忘录'; }, 1500);
+    };
+  } else {
+    bodyEl.hidden = true;
+    copyBtn.hidden = true;
+    genBtn.textContent = '生成 1 页备忘录';
+    if (!IS_LOCAL) statusEl.textContent = '暂无备忘录';
+  }
+  if (IS_LOCAL) {
+    genBtn.onclick = async () => {
+      genBtn.disabled = true;
+      statusEl.textContent = '正在结合原文生成 1 页初筛备忘录…';
+      try {
+        const res = await fetch('/api/memo', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ project_id: p.id }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '生成失败');
+        p.memo = { markdown: data.markdown, updated_at: data.updated_at };
+        renderDrawerMemo(p);
+      } catch (err) {
+        statusEl.textContent = '失败：' + err.message;
+      } finally {
+        genBtn.disabled = false;
+      }
+    };
+  }
 }
 
 function syncDrawerControls(pid) {
@@ -2170,8 +2616,111 @@ function renderSources() {
   `).join('');
 }
 
+// Digest view
+for (const b of document.querySelectorAll('#digest-type-chips [data-ptype]')) {
+  b.onclick = () => {
+    state.ptype = b.dataset.ptype;
+    state.pkey = '';
+    for (const x of document.querySelectorAll('#digest-type-chips [data-ptype]')) x.setAttribute('aria-pressed', String(x === b));
+    renderDigest();
+  };
+}
+
+function renderDigest() {
+  const list = (DATA.digests || {})[state.ptype] || [];
+  const keyWrap = document.getElementById('digest-key-chips');
+  keyWrap.innerHTML = '';
+  if (!list.length) {
+    document.getElementById('digest-title').textContent = '简报';
+    document.getElementById('digest-kpis').innerHTML = '';
+    document.getElementById('digest-overview').hidden = true;
+    document.getElementById('digest-highlights').innerHTML = '';
+    document.getElementById('digest-funding-box').hidden = true;
+    document.getElementById('digest-empty').hidden = false;
+    return;
+  }
+  document.getElementById('digest-empty').hidden = true;
+  if (!state.pkey || !list.some(d => d.period_key === state.pkey)) state.pkey = list[0].period_key;
+  for (const d of list) {
+    const btn = document.createElement('button');
+    btn.className = 'chip';
+    btn.textContent = d.period_key;
+    btn.setAttribute('aria-pressed', String(d.period_key === state.pkey));
+    btn.onclick = () => { state.pkey = d.period_key; renderDigest(); };
+    keyWrap.appendChild(btn);
+  }
+  const cur = list.find(d => d.period_key === state.pkey) || list[0];
+  document.getElementById('digest-title').textContent = cur.title;
+  const m = cur.metrics || {};
+  document.getElementById('digest-kpis').innerHTML = `
+    <div class="kpi-card"><div class="meta">覆盖公司</div><div class="kpi-val">${m.total || 0}</div></div>
+    <div class="kpi-card"><div class="meta">AI 硬件 / AI 应用</div><div class="kpi-val">${m.hw || 0} / ${m.app || 0}</div></div>
+    <div class="kpi-card"><div class="meta">独立创业团队</div><div class="kpi-val">${m.startups || 0}</div></div>
+    <div class="kpi-card"><div class="meta">样本内融资</div><div class="kpi-val">${m.funding_count || 0}</div></div>
+  `;
+  const ov = document.getElementById('digest-overview');
+  ov.innerHTML = `
+    <div style="font-weight:600;margin-bottom:6px">本期概览</div>
+    <div style="font-size:14px;color:var(--ink-body);line-height:1.7">${esc(cur.summary)}</div>
+    <div class="meta" style="margin-top:8px">资金动向：${esc(cur.funding_summary)}</div>
+  `;
+  ov.hidden = false;
+
+  const hlWrap = document.getElementById('digest-highlights');
+  hlWrap.innerHTML = '';
+  for (const h of (cur.highlights || [])) {
+    const p = DATA.projects.find(x => x.id === h.id);
+    if (p) { hlWrap.appendChild(buildCardElement(p)); continue; }
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.innerHTML = `<div class="card-title-row"><h2>${esc(h.name)}</h2></div><p class="one-liner">${esc(h.one_liner)}</p>`;
+    hlWrap.appendChild(card);
+  }
+
+  function isoWeekKey(isoDay) {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(isoDay)) return '';
+    const d = new Date(isoDay + 'T00:00:00Z');
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const wk = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return `${d.getUTCFullYear()}-W${String(wk).padStart(2, '0')}`;
+  }
+
+  const periodFunds = (DATA.funding.events || []).filter(e => {
+    const dt = (e.signal_date || '').slice(0, 10);
+    if (state.ptype === 'day') return dt === cur.period_key;
+    if (state.ptype === 'month') return dt.slice(0, 7) === cur.period_key;
+    return isoWeekKey(dt) === cur.period_key;
+  });
+  const fBox = document.getElementById('digest-funding-box');
+  if (periodFunds.length) {
+    fBox.innerHTML = `<div style="font-weight:600;margin-bottom:8px">本期融资速览</div>` +
+      periodFunds.slice(0, 10).map(e => `
+        <div style="font-size:13px;margin:6px 0;color:var(--ink-body)">
+          <span class="meta">${esc(e.signal_date)}</span> ·
+          <button class="link-btn digest-f-link" data-pid="${esc(e.project_id)}">${esc(e.project_name)}</button>
+          （${esc(e.sub_sector)}）· <span class="pill pill-fund">${esc(e.round)} ${esc(e.amount_raw)}</span>
+          · 投资方：${esc((e.investors || []).join('、') || '未披露')}
+        </div>
+      `).join('');
+    for (const b of fBox.querySelectorAll('.digest-f-link')) b.onclick = () => openDrawer(b.dataset.pid);
+    fBox.hidden = false;
+  } else {
+    fBox.hidden = true;
+  }
+
+  const copyBtn = document.getElementById('copy-digest-md');
+  copyBtn.onclick = () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(cur.markdown || '').catch(() => {});
+    copyBtn.textContent = '已复制';
+    setTimeout(() => { copyBtn.textContent = '复制 Markdown'; }, 1500);
+  };
+}
+
 function renderAll() {
   renderRadar();
+  if (activeView === 'digest') renderDigest();
   if (activeView === 'funding') renderFunding();
   if (activeView === 'watched') renderWatched();
   if (activeView === 'sources') renderSources();
@@ -2290,6 +2839,9 @@ def create_server(db_path, host="127.0.0.1", port=8765):
                 elif self.path == "/api/add":
                     res = add_url_item(conn, data.get("url"), data.get("source") or "手动收录")
                     self._send_json(200, res)
+                elif self.path == "/api/memo":
+                    res = generate_memo(conn, data.get("project_id"))
+                    self._send_json(200, res)
                 else:
                     self._send_json(404, {"error": "未知接口"})
             except Exception as exc:
@@ -2325,6 +2877,7 @@ def print_stats(db):
 
 
 def main():
+    load_dotenv()
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--db", type=Path, default=DEFAULT_DB)
     sub = p.add_subparsers(dest="command", required=True)
@@ -2345,6 +2898,13 @@ def main():
     a = sub.add_parser("add", help="手动收录单篇文章/微信链接并入库")
     a.add_argument("url")
     a.add_argument("--source", default="手动收录")
+
+    a = sub.add_parser("digest", help="生成日/周/月简报")
+    a.add_argument("--period", choices=["all", "day", "week", "month"], default="all")
+    a.add_argument("--no-llm", action="store_true", help="跳过 LLM 导语，纯本地聚合生成")
+
+    a = sub.add_parser("memo", help="为指定项目生成 1 页初筛备忘录")
+    a.add_argument("project_id")
 
     sub.add_parser("reset-cards", help="清空已生成项目卡和信号（保留原始采集和人工反馈）")
 
@@ -2388,6 +2948,10 @@ def main():
         print(dump_json(enrich(db, limit=args.limit, workers=args.workers)))
     elif args.command == "add":
         print(dump_json(add_url_item(db, args.url, source=args.source)))
+    elif args.command == "digest":
+        print(dump_json(generate_digests(db, period=args.period, use_llm=not args.no_llm)))
+    elif args.command == "memo":
+        print(dump_json(generate_memo(db, args.project_id)))
     elif args.command == "reset-cards":
         reset_cards(db)
         print("已清空 projects 和 signals。")
