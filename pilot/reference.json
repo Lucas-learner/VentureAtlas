@@ -1,0 +1,594 @@
+{
+  "sources": [
+    {
+      "id": "s01",
+      "published": "2024-01-29",
+      "publisher": "Sema4.ai 经 PR Newswire",
+      "type": "公司公告",
+      "chain": "Sema4-A",
+      "url": "https://www.prnewswire.com/news-releases/sema4-ai-raises-30-5-million-to-bring-open-source-powered-ai-to-mission-critical-enterprise-work-302047158.html",
+      "excerpt": "$30.5M from investors",
+      "supports": "首次披露及融资额"
+    },
+    {
+      "id": "s02",
+      "published": "2025-06-04",
+      "publisher": "Sema4.ai",
+      "type": "公司公告",
+      "chain": "Sema4-extension",
+      "url": "https://sema4.ai/newsroom/enterprise-ai-agent-platform-runs-natively-snowflake/",
+      "excerpt": "bringing its total Series A funding to $55.5 million",
+      "supports": "同轮追加 25 百万美元及全轮新规模"
+    },
+    {
+      "id": "s03",
+      "published": "2025-06-10",
+      "publisher": "Glean",
+      "type": "公司公告",
+      "chain": "Glean-F",
+      "url": "https://www.glean.com/press/glean-raises-150m-series-f-at-7-2b-valuation-to-accelerate-enterprise-ai-agent-innovation-globally",
+      "excerpt": "raised $150 million in Series F financing",
+      "supports": "公司、轮次和金额。72 亿美元为估值"
+    },
+    {
+      "id": "s04",
+      "published": "2025-06-10",
+      "publisher": "Investing.com 中文",
+      "type": "中文报道",
+      "chain": "Glean-F",
+      "url": "https://hk.investing.com/news/company-news/article-964241",
+      "excerpt": "在F輪融資中籌集1.5億美元",
+      "supports": "同一交易的中文报道，未识别另一条独立确认链"
+    },
+    {
+      "id": "s05",
+      "published": "2025-06-22",
+      "publisher": "Decagon",
+      "type": "公司公告",
+      "chain": "Decagon-C",
+      "url": "https://decagon.ai/blog/series-c-announcement",
+      "excerpt": "series C at $1.5B valuation",
+      "supports": "C 轮和估值。网页标注 6 月 22 日"
+    },
+    {
+      "id": "s06",
+      "published": "2025-06-23",
+      "publisher": "Accel",
+      "type": "投资方公告",
+      "chain": "Accel-Decagon",
+      "url": "https://www.accel.com/news/our-continued-partnership-with-decagon-bringing-intelligence-to-every-customer-interaction",
+      "excerpt": "co-leading Decagon’s $131M Series C",
+      "supports": "联领投机构确认全轮金额"
+    },
+    {
+      "id": "s07",
+      "published": "2025-06-23",
+      "publisher": "Harvey",
+      "type": "公司公告",
+      "chain": "Harvey-E",
+      "url": "https://www.harvey.ai/blog/harvey-raises-series-e",
+      "excerpt": "our $300M Series E round at a $5B valuation",
+      "supports": "轮次、全轮金额和估值"
+    },
+    {
+      "id": "s08",
+      "published": "2025-07-29",
+      "publisher": "Ambience Healthcare",
+      "type": "公司公告",
+      "chain": "Ambience-C",
+      "url": "https://www.ambiencehealthcare.com/blog/ambience-healthcare-announces-243-million-series-c-to-scale-its-ai-platform-for-health-systems",
+      "excerpt": "a $243 million Series C round",
+      "supports": "全轮金额、领投方、医院工作流"
+    },
+    {
+      "id": "s09",
+      "published": "2025-08-04",
+      "publisher": "投资界（作者为医策科技）",
+      "type": "公司供稿",
+      "chain": "Yice-PreA",
+      "url": "https://news.pedaily.cn/202508/553140.shtml",
+      "excerpt": "宣布成功完成数千万元Pre-A轮融资",
+      "supports": "近似金额、投资人、病理科及药企业务"
+    },
+    {
+      "id": "s10",
+      "published": "2025-09-04",
+      "publisher": "Sierra",
+      "type": "公司公告",
+      "chain": "Sierra-Sept",
+      "url": "https://sierra.ai/blog/theres-an-agent-for-that-and-it-runs-on-sierra",
+      "excerpt": "raised $350M additional capital at a valuation of $10B",
+      "supports": "新投资及估值；未标字母轮"
+    },
+    {
+      "id": "s11",
+      "published": "2025-11-12",
+      "publisher": "投中网",
+      "type": "署名报道",
+      "chain": "Aiyu-Nov",
+      "url": "https://www.chinaventure.com.cn/news/113-20251112-388835.html",
+      "excerpt": "宣布完成天使和Pre-A两轮融资",
+      "supports": "明确两轮和对应投资人；标题为合并描述"
+    },
+    {
+      "id": "s12",
+      "published": "2025-11-12",
+      "publisher": "新浪转载投中网",
+      "type": "转载",
+      "chain": "Aiyu-Nov",
+      "url": "https://finance.sina.com.cn/tech/roll/2025-11-12/doc-infxcqhx1082306.shtml",
+      "excerpt": "天使轮由明势创投独家投资",
+      "supports": "同稿转载"
+    },
+    {
+      "id": "s13",
+      "published": "2025-11-19",
+      "publisher": "经济参考网",
+      "type": "采访报道",
+      "chain": "Aiyu-business",
+      "url": "https://www.jjckb.cn/20251119/6024c2c987724a3fb922fd5763c4d70d/c.html",
+      "excerpt": "按实际回款计费",
+      "supports": "产品与收费线索；融资段与既有报道同口径"
+    },
+    {
+      "id": "s14",
+      "published": "2025-11-19",
+      "publisher": "证券之星转述天眼查",
+      "type": "数据库转述",
+      "chain": "Quick-registry",
+      "url": "https://stock.stockstar.com/RB2025111900033985.shtml",
+      "excerpt": "融资额未披露",
+      "supports": "材料称 11 月 13 日已公布；B 轮属于数据库标签"
+    },
+    {
+      "id": "s15",
+      "published": "2025-11-28",
+      "publisher": "创业邦",
+      "type": "媒体首发",
+      "chain": "Quick-Nov",
+      "url": "https://www.cyzone.cn/article/817214.html",
+      "excerpt": "本轮融资由啟赋资本领投",
+      "supports": "近亿元；被投方及投资方具名发言；正文未定字母轮"
+    },
+    {
+      "id": "s16",
+      "published": "2025-03-19",
+      "publisher": "联影医疗（上市公司公告）",
+      "type": "交易文件",
+      "chain": "United-agreement",
+      "url": "https://static.cninfo.com.cn/finalpage/2025-03-19/1222835510.PDF",
+      "excerpt": "合计以9,848.72万元认购",
+      "supports": "单一投资方金额、增资协议及前序公告索引"
+    },
+    {
+      "id": "s17",
+      "published": "2025-06-20",
+      "publisher": "新浪转载投资界",
+      "type": "转述公司公告",
+      "chain": "United-A",
+      "url": "https://finance.sina.com.cn/jjxw/2025-06-20/doc-infasuet2993142.shtml",
+      "excerpt": "成功完成A 轮融资",
+      "supports": "完成披露、总额和被投主体"
+    },
+    {
+      "id": "s18",
+      "published": "2025-08-29",
+      "publisher": "联影智能",
+      "type": "公司回顾",
+      "chain": "United-A",
+      "url": "https://www.uii-ai.com/article/400.html",
+      "excerpt": "总规模10亿元人民币",
+      "supports": "确认融资规模、6 月 20 日完成及医院应用"
+    },
+    {
+      "id": "s19",
+      "published": "2025-06-23",
+      "publisher": "新浪转载 199IT",
+      "type": "转载",
+      "chain": "Kuaizi-B",
+      "url": "https://finance.sina.com.cn/tech/roll/2025-06-23/doc-infcahph9896264.shtml",
+      "excerpt": "近日完成近亿元B轮融资",
+      "supports": "全轮近似规模"
+    },
+    {
+      "id": "s20",
+      "published": "2025-06-24",
+      "publisher": "投中网",
+      "type": "媒体报道",
+      "chain": "Kuaizi-B",
+      "url": "https://www.chinaventure.com.cn/news/113-20250624-386851.html",
+      "excerpt": "B2轮由追远创投",
+      "supports": "区分 B1 与 B2 投资人；本次增量未单列"
+    },
+    {
+      "id": "s21",
+      "published": "2025-09-03",
+      "publisher": "投中网",
+      "type": "媒体报道",
+      "chain": "Lingyu-seed",
+      "url": "https://m.chinaventure.com.cn/news/114-20250903-387877.html",
+      "excerpt": "TeleAvatar量产版本的定型",
+      "supports": "机器人本体，行业范围外"
+    },
+    {
+      "id": "s22",
+      "published": "2025-09-16",
+      "publisher": "Workday",
+      "type": "收购方公告",
+      "chain": "Sana-acquisition",
+      "url": "https://newsroom.workday.com/2025-09-16-Workday-Signs-Definitive-Agreement-to-Acquire-Sana",
+      "excerpt": "definitive agreement to acquire Sana",
+      "supports": "企业知识工具并购协议"
+    },
+    {
+      "id": "s23",
+      "published": "2025-11-04",
+      "publisher": "Workday",
+      "type": "收购方公告",
+      "chain": "Sana-close",
+      "url": "https://investor.workday.com/news-and-events/press-releases/news-details/2025/Workday-Completes-Acquisition-of-Sana-11-04-2025/default.aspx",
+      "excerpt": "Completes Acquisition of Sana",
+      "supports": "同一收购完成"
+    },
+    {
+      "id": "s24",
+      "published": "2025-09-03",
+      "publisher": "Axios",
+      "type": "媒体预报",
+      "chain": "Sierra-rumor",
+      "url": "https://www.axios.com/2025/09/03/sierra-ai-agents-funding-350-million",
+      "excerpt": "closes in on $350 million deal",
+      "supports": "预报；仅在当事人确认后进入正式序列"
+    },
+    {
+      "id": "s25",
+      "published": "2024-01",
+      "publisher": "Mayfield",
+      "type": "投资方公告",
+      "chain": "Mayfield-Sema4",
+      "url": "https://www.mayfield.com/partnering-with-sema4-ai-to-accelerate-the-agent-economy/",
+      "excerpt": "Series A round of $30.5 million",
+      "supports": "首轮轮次及金额；页面日期仅到月"
+    }
+  ],
+  "versions": [
+    {
+      "id": "sema-a",
+      "company": "Sema4.ai",
+      "market": "美国",
+      "sector": "企业流程自动化",
+      "stage": "A",
+      "disclosed": "2024-01-29",
+      "available": "2024-01-31",
+      "status": "确认",
+      "currency": "USD",
+      "amount": 30500000,
+      "raw": "30.5m",
+      "evidence": [
+        "s01",
+        "s25"
+      ],
+      "reason": "公司首发定日，投资人给出 A 轮标签。月底回放已纳入月份级佐证。"
+    },
+    {
+      "id": "sema-a",
+      "company": "Sema4.ai",
+      "market": "美国",
+      "sector": "企业流程自动化",
+      "stage": "A",
+      "disclosed": "2024-01-29",
+      "available": "2025-06-04",
+      "status": "确认",
+      "currency": "USD",
+      "amount": 55500000,
+      "raw": "追加 25m，全轮 55.5m",
+      "evidence": [
+        "s01",
+        "s25",
+        "s02"
+      ],
+      "reason": "发行人明确为同轮追加，替换全轮规模。追加单独提示；按首披日回写 2024 年。"
+    },
+    {
+      "id": "glean-f",
+      "company": "Glean",
+      "market": "美国",
+      "sector": "企业知识检索",
+      "stage": "F",
+      "disclosed": "2025-06-10",
+      "available": "2025-06-10",
+      "status": "确认",
+      "currency": "USD",
+      "amount": 150000000,
+      "raw": "150m",
+      "evidence": [
+        "s03",
+        "s04"
+      ],
+      "reason": "中英文的公司、轮次、金额、领投方一致；只计一笔。"
+    },
+    {
+      "id": "decagon-c",
+      "company": "Decagon",
+      "market": "美国",
+      "sector": "客户服务",
+      "stage": "C",
+      "disclosed": "2025-06-22",
+      "available": "2025-06-22",
+      "status": "确认",
+      "currency": "",
+      "amount": null,
+      "raw": "本材料未列全轮金额",
+      "evidence": [
+        "s05"
+      ],
+      "reason": "估值不填融资额。"
+    },
+    {
+      "id": "decagon-c",
+      "company": "Decagon",
+      "market": "美国",
+      "sector": "客户服务",
+      "stage": "C",
+      "disclosed": "2025-06-22",
+      "available": "2025-06-23",
+      "status": "确认",
+      "currency": "USD",
+      "amount": 131000000,
+      "raw": "131m",
+      "evidence": [
+        "s05",
+        "s06"
+      ],
+      "reason": "联领投方补齐金额。轮次和首披日沿用公司材料。"
+    },
+    {
+      "id": "harvey-e",
+      "company": "Harvey",
+      "market": "美国",
+      "sector": "法律工作流",
+      "stage": "E",
+      "disclosed": "2025-06-23",
+      "available": "2025-06-23",
+      "status": "确认",
+      "currency": "USD",
+      "amount": 300000000,
+      "raw": "300m",
+      "evidence": [
+        "s07"
+      ],
+      "reason": "5bn 为估值，所列机构均参与同一轮。"
+    },
+    {
+      "id": "ambience-c",
+      "company": "Ambience Healthcare",
+      "market": "美国",
+      "sector": "临床文书",
+      "stage": "C",
+      "disclosed": "2025-07-29",
+      "available": "2025-07-29",
+      "status": "确认",
+      "currency": "USD",
+      "amount": 243000000,
+      "raw": "243m",
+      "evidence": [
+        "s08"
+      ],
+      "reason": "医院临床及行政工作流；两家联合领投，计一轮。"
+    },
+    {
+      "id": "yice-prea",
+      "company": "医策科技",
+      "market": "中国",
+      "sector": "智慧病理",
+      "stage": "Pre-A",
+      "disclosed": "2025-08-04",
+      "available": "2025-08-04",
+      "status": "确认",
+      "currency": "CNY",
+      "amount": null,
+      "raw": "数千万元",
+      "evidence": [
+        "s09"
+      ],
+      "reason": "公司署名供稿，确认发生；含硬件与服务，标记为混合业务。"
+    },
+    {
+      "id": "sierra-202509",
+      "company": "Sierra",
+      "market": "美国",
+      "sector": "客户服务",
+      "stage": "未命名",
+      "disclosed": "2025-09-03",
+      "available": "2025-09-03",
+      "status": "线索",
+      "currency": "USD",
+      "amount": null,
+      "raw": "接近达成交易",
+      "evidence": [
+        "s24"
+      ],
+      "reason": "仅有预报，等待当事人确认。"
+    },
+    {
+      "id": "sierra-202509",
+      "company": "Sierra",
+      "market": "美国",
+      "sector": "客户服务",
+      "stage": "未命名",
+      "disclosed": "2025-09-04",
+      "available": "2025-09-04",
+      "status": "确认",
+      "currency": "USD",
+      "amount": 350000000,
+      "raw": "350m",
+      "evidence": [
+        "s24",
+        "s10"
+      ],
+      "reason": "使用首次公开确认日；追加资本措辞未指明与上一轮相同。"
+    },
+    {
+      "id": "aiyu-angel",
+      "company": "艾语智能",
+      "market": "中国",
+      "sector": "法律工作流",
+      "stage": "天使",
+      "disclosed": "2025-11-12",
+      "available": "2025-11-12",
+      "status": "报道",
+      "currency": "",
+      "amount": null,
+      "raw": "单轮未披露",
+      "evidence": [
+        "s11",
+        "s12"
+      ],
+      "reason": "材料明确为两轮。天使轮对应明势，合计概数不拆分。"
+    },
+    {
+      "id": "aiyu-prea",
+      "company": "艾语智能",
+      "market": "中国",
+      "sector": "法律工作流",
+      "stage": "Pre-A",
+      "disclosed": "2025-11-12",
+      "available": "2025-11-12",
+      "status": "报道",
+      "currency": "",
+      "amount": null,
+      "raw": "单轮未披露",
+      "evidence": [
+        "s11",
+        "s12"
+      ],
+      "reason": "两轮对应不同出资人，复核时分别建档。"
+    },
+    {
+      "id": "aiyu-prea",
+      "company": "艾语智能",
+      "market": "中国",
+      "sector": "法律工作流",
+      "stage": "Pre-A",
+      "disclosed": "2025-11-12",
+      "available": "2025-11-19",
+      "status": "报道",
+      "currency": "",
+      "amount": null,
+      "raw": "单轮未披露",
+      "evidence": [
+        "s11",
+        "s12",
+        "s13"
+      ],
+      "reason": "Pre-A 投资人组合不同，形成独立事件。经济参考网补充收费线索。"
+    },
+    {
+      "id": "quick-202511",
+      "company": "快牛智营 QuickCEP",
+      "market": "中国",
+      "sector": "跨境客服与营销",
+      "stage": "B（数据库）",
+      "disclosed": "2025-11-13",
+      "available": "2025-11-19",
+      "status": "报道",
+      "currency": "",
+      "amount": null,
+      "raw": "未披露",
+      "evidence": [
+        "s14"
+      ],
+      "reason": "11 月 13 日为报道所引数据库公开日，尚待直接核验。"
+    },
+    {
+      "id": "quick-202511",
+      "company": "快牛智营 QuickCEP",
+      "market": "中国",
+      "sector": "跨境客服与营销",
+      "stage": "待核",
+      "disclosed": "2025-11-13",
+      "available": "2025-11-28",
+      "status": "报道",
+      "currency": "CNY",
+      "amount": null,
+      "raw": "近亿元",
+      "evidence": [
+        "s14",
+        "s15"
+      ],
+      "reason": "公司及领投方具名受访；首发文章未标轮次。按一轮保留，金额为近似值。"
+    },
+    {
+      "id": "united-a",
+      "company": "联影智能",
+      "market": "中国",
+      "sector": "医院影像与诊断",
+      "stage": "A",
+      "disclosed": "2025-06-20",
+      "available": "2025-08-29",
+      "status": "待核",
+      "currency": "CNY",
+      "amount": 1000000000,
+      "raw": "10亿元",
+      "evidence": [
+        "s16",
+        "s17",
+        "s18"
+      ],
+      "reason": "全轮规模获公司确认；3 月上市公司披露了前序增资协议。在厘清同轮首披前暂缓归期。"
+    },
+    {
+      "id": "kuaizi-b",
+      "company": "筷子科技",
+      "market": "中国",
+      "sector": "营销内容制作",
+      "stage": "B 系列",
+      "disclosed": "2025-06-23",
+      "available": "2025-06-24",
+      "status": "待核",
+      "currency": "CNY",
+      "amount": null,
+      "raw": "近亿元",
+      "evidence": [
+        "s19",
+        "s20"
+      ],
+      "reason": "报道列 B1、B2 及全轮近似规模。未确定首次披露日与新增交割金额。"
+    },
+    {
+      "id": "lingyu-seedplus",
+      "company": "灵御智能",
+      "market": "中国",
+      "sector": "机器人本体",
+      "stage": "种子+",
+      "disclosed": "2025-09-03",
+      "available": "2025-09-03",
+      "status": "排除",
+      "currency": "CNY",
+      "amount": null,
+      "raw": "千万元级",
+      "evidence": [
+        "s21"
+      ],
+      "reason": "遥操作机器人量产，不属于本次企业软件应用样本。"
+    },
+    {
+      "id": "sana-ma",
+      "company": "Sana",
+      "market": "瑞典",
+      "sector": "企业知识检索",
+      "stage": "并购",
+      "disclosed": "2025-09-16",
+      "available": "2025-11-04",
+      "status": "排除",
+      "currency": "",
+      "amount": null,
+      "raw": "并购",
+      "evidence": [
+        "s22",
+        "s23"
+      ],
+      "reason": "同一收购签约与完成；交易类型及市场均在样本外。"
+    }
+  ]
+}

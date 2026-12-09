@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+var/*.sqlite3
+var/*.sqlite3-*
+var/radar_export.json
+/tmp/

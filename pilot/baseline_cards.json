@@ -1,0 +1,193 @@
+[
+  {
+    "id": "guangfan",
+    "name": "光帆科技",
+    "aliases": ["北京光帆科技", "Lightwear"],
+    "canonical_url": "https://www.guangfan.com/about",
+    "domain": "AI 硬件",
+    "sub_sector": "穿戴与随身硬件",
+    "market": "中国",
+    "signal_type": "创始人动向",
+    "lead": "小米前快应用负责人董红光想做一个能看见周围环境、帮佩戴者办事的随身 AI 助理。光帆在 2025 年 12 月发布的 Lightwear 把摄像头装进耳挂，配合手表使用。发布会上，佩戴者看向一家餐厅，就能开口问它口碑如何。",
+    "lead_links": [
+      {
+        "label": "现场演示",
+        "url": "https://finance.sina.com.cn/stock/t/2025-12-24/doc-inhcwtcm9860993.shtml"
+      }
+    ],
+    "open_question": "投资界档案列有更早的融资事件日期，页面未说明该条何时首次可见；实际出货量与日常佩戴留存仍待核验。",
+    "is_baseline": true,
+    "first_seen": "2025-02-10",
+    "updated_at": "2025-12-24",
+    "signals": [
+      {
+        "signal_date": "2025-02-10",
+        "signal_type": "创始人动向",
+        "source": "人工回溯样本",
+        "summary": "《智能涌现》报道董红光创业，方向为运行在硬件上的 AI 应用。此时可以建人物线索，具体产品形态仍待披露。",
+        "evidence_url": "https://eu.36kr.com/zh/p/3154974237727495",
+        "evidence_label": "当日报道",
+        "funding": null
+      },
+      {
+        "signal_date": "2025-02-17",
+        "signal_type": "创始人动向",
+        "source": "人工回溯样本",
+        "summary": "蓝鲸新闻把董红光与北京光帆科技对应起来，可把人物线索归入公司档案。",
+        "evidence_url": "https://finance.sina.com.cn/tech/roll/2025-02-17/doc-inekuruf6852676.shtml",
+        "evidence_label": "蓝鲸新闻报道",
+        "funding": null
+      },
+      {
+        "signal_date": "2025-12-23",
+        "signal_type": "产品发布",
+        "source": "人工回溯样本",
+        "summary": "公司记载 Lightwear 发布，包括带视觉感知的耳机和穿戴设备。此时可补全具体产品。",
+        "evidence_url": "https://www.guangfan.com/about",
+        "evidence_label": "公司介绍",
+        "funding": null
+      }
+    ],
+    "extra_links": [
+      {
+        "label": "投资界档案",
+        "url": "https://vc.pedaily.cn/company/714404.html"
+      },
+      {
+        "label": "投中网报道",
+        "url": "https://www.chinaventure.com.cn/news/113-20260304-390335.html"
+      }
+    ]
+  },
+  {
+    "id": "orca",
+    "name": "Orca",
+    "aliases": ["stablyai/orca"],
+    "canonical_url": "https://orca.dev/",
+    "domain": "开发者工具",
+    "sub_sector": "多 Agent 编程工作台",
+    "market": "美国",
+    "signal_type": "开源硬件与社区",
+    "lead": "Orca 让开发者在一个 IDE 里跨多个工作区，同时跑 Claude Code、Codex 等不同 Agent 的多个会话。比如让 Claude Code 在一个分支改功能、Codex 在另一分支修 Bug，两边同时推进，你可以在同一界面看各个会话的状态、检查各自的改动。",
+    "lead_links": [],
+    "open_question": "社区留言可以帮助找到真实使用问题，活跃团队数和留存仍需另找证据。",
+    "is_baseline": true,
+    "first_seen": "2026-03-27",
+    "updated_at": "2026-03-27",
+    "signals": [
+      {
+        "signal_date": "2026-03-27",
+        "signal_type": "开源硬件与社区",
+        "source": "人工回溯样本",
+        "summary": "团队成员在 Show HN 解释了自己遇到的问题，贴出代码，并收到开发者关于终端实现的反馈。帖子标题没有写 Orca，只监控项目名会漏掉这条。",
+        "evidence_url": "https://news.ycombinator.com/item?id=47549197",
+        "evidence_label": "团队发布帖与讨论",
+        "funding": null
+      },
+      {
+        "signal_date": "2026-03-27",
+        "signal_type": "开源硬件与社区",
+        "source": "人工回溯样本",
+        "summary": "官网和 stablyai/orca 仓库互相指向。跟踪这个仓库的版本发布，可把其他同名项目排除在外。",
+        "evidence_url": "https://github.com/stablyai/orca/releases",
+        "evidence_label": "版本记录",
+        "funding": null
+      }
+    ],
+    "extra_links": [
+      {
+        "label": "官网",
+        "url": "https://orca.dev/"
+      }
+    ]
+  },
+  {
+    "id": "manus",
+    "name": "Manus",
+    "aliases": ["蝴蝶效应", "Monica.im"],
+    "canonical_url": "https://manus.im/",
+    "domain": "AI 应用",
+    "sub_sector": "通用异步 Agent",
+    "market": "中国",
+    "signal_type": "产品发布",
+    "lead": "Manus 让用户把一整项工作交给 AI。用户给出目标和材料，它在云端调用工具，做完后交付结果。首发演示中，用户交出一包简历，拿回候选人排序和逐人的评估依据。中途合上电脑，任务仍会继续。",
+    "lead_links": [],
+    "open_question": "团队演示能回答“做出来什么”。邀请码讨论反映关注度，任务成功率和持续使用情况仍待观察。",
+    "is_baseline": true,
+    "first_seen": "2025-03-05",
+    "updated_at": "2025-03-07",
+    "signals": [
+      {
+        "signal_date": "2025-03-05",
+        "signal_type": "产品发布",
+        "source": "人工回溯样本",
+        "summary": "官方视频页面标为 3 月 5 日，国内报道记为北京时间 3 月 6 日凌晨。同一次发布保留两处时间表述。",
+        "evidence_url": "https://www.youtube.com/watch?v=K27diMbCsuw",
+        "evidence_label": "团队原始演示",
+        "funding": null
+      },
+      {
+        "signal_date": "2025-03-07",
+        "signal_type": "产品发布",
+        "source": "人工回溯样本",
+        "summary": "投资界晨报收录发布消息；投中网刊载创投日报记者的武汉现场探访，提供了团队说法和内测状态。",
+        "evidence_url": "https://www.chinaventure.com.cn/news/80-20250307-385390.html",
+        "evidence_label": "创投日报现场报道",
+        "funding": null
+      }
+    ],
+    "extra_links": [
+      {
+        "label": "投资界晨报",
+        "url": "https://m.pedaily.cn/news/546862"
+      }
+    ]
+  },
+  {
+    "id": "omi",
+    "name": "Omi / Friend",
+    "aliases": ["Based Hardware", "Friend", "BasedHardware/omi"],
+    "canonical_url": "https://www.omi.me/pages/friend",
+    "domain": "AI 硬件",
+    "sub_sector": "穿戴与随身硬件",
+    "market": "美国",
+    "signal_type": "开源硬件与社区",
+    "lead": "Friend 是一枚戴在颈间的开源 AI 录音吊坠。交谈时，吊坠收音并通过蓝牙传给手机，应用把对话整理成摘要和待办。聊完一场会，佩戴者就能回看谈了什么、答应要做什么。",
+    "lead_links": [
+      {
+        "label": "硬件设计说明",
+        "url": "https://files.seeedstudio.com/wiki/XIAO/XIAO-Reference-Design.pdf#page=37"
+      }
+    ],
+    "open_question": "支持人数提供早期兴趣线索，交付和复购要分别核验。",
+    "is_baseline": true,
+    "first_seen": "2024-04-25",
+    "updated_at": "2024-04-25",
+    "signals": [
+      {
+        "signal_date": "2024-04-25",
+        "signal_type": "开源硬件与社区",
+        "source": "人工回溯样本",
+        "summary": "众筹跟踪档案记载，Nik Shevchenko 发起的 Friend 开源穿戴设备开始众筹；页面区分活动时间、支持者和支持金额。",
+        "evidence_url": "https://www.backerkit.com/projects/kodjima333/friend-open-source-ai-wearable-recording-device",
+        "evidence_label": "众筹档案",
+        "funding": null
+      },
+      {
+        "signal_date": "2024-04-25",
+        "signal_type": "开源硬件与社区",
+        "source": "人工回溯样本",
+        "summary": "Omi 官网保留 Friend 开发套件页，BasedHardware 仓库可核对软件与硬件的开发入口。",
+        "evidence_url": "https://github.com/BasedHardware/omi",
+        "evidence_label": "公开仓库",
+        "funding": null
+      }
+    ],
+    "extra_links": [
+      {
+        "label": "团队产品页",
+        "url": "https://www.omi.me/pages/friend"
+      }
+    ]
+  }
+]

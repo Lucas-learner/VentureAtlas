@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>投迹 · 项目扫描</title>
+<style>
+:root{color-scheme:light;--ink:#182f2e;--muted:#526864;--teal:#006c5c;--line:#ccd9d2;--paper:#f6f8f2}*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 "Inter","PingFang SC","Microsoft YaHei",sans-serif}header{background:#173c36;color:white}.bar,main{max-width:1060px;margin:auto;padding:0 28px}.bar{min-height:66px;display:flex;align-items:center;justify-content:space-between}.brand{font-size:22px;font-weight:750}.brand small{font:13px "IBM Plex Mono",monospace;color:#c3d7ca;margin-left:12px}.bar time{font-size:13px;color:#d4e4df}main{padding-bottom:64px}.intro{margin:38px 0 24px}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.04em;line-height:1.15;margin:0 0 12px}p{margin:8px 0}.intro p,.meta,small{color:var(--muted)}.tools{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0;margin-bottom:18px}.tabs{display:flex;gap:5px}
+button,select{font:inherit;font-size:14px;border:1px solid #afc1b9;background:white;border-radius:7px;padding:7px 12px;color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}button:focus-visible,summary:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #db8b28;outline-offset:3px}label,output{font-size:14px}.filters{display:flex;align-items:center;gap:12px}
+article{background:white;border:1px solid var(--line);border-radius:12px;padding:21px 24px;margin-bottom:12px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}h2{font:600 28px/1.25 "DM Sans","PingFang SC",sans-serif;margin:4px 0 6px}.meta{font-size:13px}.lead{font-size:17px;font-weight:550}summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:650;width:fit-content}details{margin-top:12px}ol{padding-left:20px}li{margin:9px 0}a{color:var(--teal);text-underline-offset:3px}.context{border-left:3px solid #d0b375;padding:4px 12px;background:#faf8ef}.empty{padding:20px;color:var(--muted)}footer{margin:25px 0;font-size:13px;color:var(--muted)}[hidden]{display:none!important}@media(max-width:600px){.bar,main{padding-left:16px;padding-right:16px}.bar time{font-size:11px}.brand small{display:none}.intro{margin:25px 0 18px}.tools{align-items:start}.filters{width:100%;justify-content:space-between}article{padding:16px}.lead{font-size:16px}}
+</style></head><body>
+<header><div class="bar"><div class="brand">投迹 <small>Venture Atlas</small></div><time datetime="2026-12-09">样本核验 · 2026.12.09</time></div></header>
+<main><section class="intro"><h1>项目扫描</h1><p>历史样本回放。每张卡写明当时出现了什么线索，以及它能说明什么。</p></section>
+<div class="tools"><div class="tabs" aria-label="项目范围"><button id="all" aria-pressed="true">全部项目</button><button id="saved" aria-pressed="false">我的关注</button></div><div class="filters"><label>方向 <select id="scope"><option value="">全部方向</option><option>AI 硬件</option><option>开发者工具</option><option>AI 应用</option></select></label><output id="count" aria-live="polite"></output></div></div>
+<article data-id="guangfan" data-type="AI 硬件"><div class="top"><div><div class="meta">AI 硬件 · 创始人动向</div><h2>光帆科技</h2></div><button class="watch" aria-label="关注光帆科技" aria-pressed="false">关注</button></div>
+<p class="lead">小米前快应用负责人董红光想做一个能看见周围环境、帮佩戴者办事的随身 AI 助理。光帆在 2025 年 12 月发布的 Lightwear 把摄像头装进耳挂，配合手表使用。发布会上，佩戴者看向一家餐厅，就能开口问它口碑如何。<a href="https://finance.sina.com.cn/stock/t/2025-12-24/doc-inhcwtcm9860993.shtml">现场演示</a></p>
+<details><summary>看时间线与原文</summary><ol><li><b>2025.02.10</b> 《智能涌现》报道董红光创业，方向为运行在硬件上的 AI 应用。此时可以建人物线索，具体产品形态仍待披露。<a href="https://eu.36kr.com/zh/p/3154974237727495">当日报道</a></li><li><b>2025.02.17</b> 蓝鲸新闻把董红光与北京光帆科技对应起来，可把人物线索归入公司档案。<a href="https://finance.sina.com.cn/tech/roll/2025-02-17/doc-inekuruf6852676.shtml">蓝鲸新闻报道</a></li><li><b>2025.12.23</b> 公司记载 Lightwear 发布，包括带视觉感知的耳机和穿戴设备。此时可补全具体产品。<a href="https://www.guangfan.com/about">公司介绍</a></li></ol><p class="context">投资界档案列有更早的融资事件日期，页面未说明该条何时首次可见。投中网后续报道可补资金和投资方。<a href="https://vc.pedaily.cn/company/714404.html">投资界档案</a> · <a href="https://www.chinaventure.com.cn/news/113-20260304-390335.html">投中网报道</a></p></details></article>
+<article data-id="orca" data-type="开发者工具"><div class="top"><div><div class="meta">开发者工具 · 团队开源</div><h2>Orca</h2></div><button class="watch" aria-label="关注 Orca" aria-pressed="false">关注</button></div>
+<p class="lead">Orca 让开发者在一个 IDE 里跨多个工作区，同时跑 Claude Code、Codex 等不同 Agent 的多个会话。比如让 Claude Code 在一个分支改功能、Codex 在另一分支修 Bug，两边同时推进，你可以在同一界面看各个会话的状态、检查各自的改动。</p>
+<details><summary>看时间线与原文</summary><ol><li><b>2026.03.27</b> 团队成员在 Show HN 解释了自己遇到的问题，贴出代码，并收到开发者关于终端实现的反馈。帖子标题没有写 Orca，只监控项目名会漏掉这条。<a href="https://news.ycombinator.com/item?id=47549197">团队发布帖与讨论</a></li><li><b>核验项目身份</b> 官网和 stablyai/orca 仓库互相指向。跟踪这个仓库的版本发布，可把其他同名项目排除在外。<a href="https://orca.dev/">官网</a> · <a href="https://github.com/stablyai/orca/releases">版本记录</a></li></ol><p class="context">这条信息足以让研究员试用产品。社区留言可以帮助找到真实使用问题，活跃团队数和留存仍需另找证据。</p></details></article>
+<article data-id="manus" data-type="AI 应用"><div class="top"><div><div class="meta">AI 应用 · 产品演示</div><h2>Manus</h2></div><button class="watch" aria-label="关注 Manus" aria-pressed="false">关注</button></div>
+<p class="lead">Manus 让用户把一整项工作交给 AI。用户给出目标和材料，它在云端调用工具，做完后交付结果。首发演示中，用户交出一包简历，拿回候选人排序和逐人的评估依据。中途合上电脑，任务仍会继续。</p>
+<details><summary>看时间线与原文</summary><ol><li><b>2025.03.05–06</b> 官方视频页面标为 3 月 5 日，国内报道记为北京时间 3 月 6 日凌晨。同一次发布保留两处时间表述。<a href="https://www.youtube.com/watch?v=K27diMbCsuw">团队原始演示</a></li><li><b>2025.03.07</b> 投资界晨报收录发布消息；投中网刊载创投日报记者的武汉现场探访，提供了团队说法和内测状态。<a href="https://m.pedaily.cn/news/546862">投资界晨报</a> · <a href="https://www.chinaventure.com.cn/news/80-20250307-385390.html">创投日报现场报道</a></li></ol><p class="context">团队演示能回答“做出来什么”。邀请码讨论反映关注度，任务成功率和持续使用情况仍待观察。</p></details></article>
+<article data-id="omi" data-type="AI 硬件"><div class="top"><div><div class="meta">AI 硬件 · 补充对照样本</div><h2>Omi / Friend</h2></div><button class="watch" aria-label="关注 Omi" aria-pressed="false">关注</button></div>
+<p class="lead">Friend 是一枚戴在颈间的开源 AI 录音吊坠。交谈时，吊坠收音并通过蓝牙传给手机，应用把对话整理成摘要和待办。聊完一场会，佩戴者就能回看谈了什么、答应要做什么。<a href="https://files.seeedstudio.com/wiki/XIAO/XIAO-Reference-Design.pdf#page=37">硬件设计说明</a></p>
+<details><summary>看时间线与原文</summary><ol><li><b>2024.04.25</b> 众筹跟踪档案记载，Nik Shevchenko 发起的 Friend 开源穿戴设备开始众筹；页面区分活动时间、支持者和支持金额。<a href="https://www.backerkit.com/projects/kodjima333/friend-open-source-ai-wearable-recording-device">众筹档案</a></li><li><b>核验项目身份</b> Omi 官网保留 Friend 开发套件页，BasedHardware 仓库可核对软件与硬件的开发入口。<a href="https://www.omi.me/pages/friend">团队产品页</a> · <a href="https://github.com/BasedHardware/omi">公开仓库</a></li></ol><p class="context">把它与光帆并排，是为了检验另一种硬件发现路径。支持人数提供早期兴趣线索，交付和复购要分别核验。</p></details></article>
+<p id="empty" class="empty" hidden>这个范围内还没有项目。可以切换方向，或到全部项目中添加关注。</p><footer id="note">四个项目均为人工回溯样本。关注保存在当前浏览器中。</footer></main>
+<script>
+const cards = [...document.querySelectorAll('article')];
+const scope = document.getElementById('scope');
+const all = document.getElementById('all');
+const saved = document.getElementById('saved');
+const storageKey = 'venture-atlas.radar.follows.v1';
+let follows = new Set();
+try { const ids = JSON.parse(localStorage.getItem(storageKey) || '[]'); if (Array.isArray(ids)) follows = new Set(ids); } catch {}
+let onlySaved = false;
+function render() {
+  let shown = 0;
+  for (const card of cards) {
+    const followed = follows.has(card.dataset.id);
+    const button = card.querySelector('.watch');
+    button.textContent = followed ? '已关注' : '关注';
+    button.setAttribute('aria-pressed', String(followed));
+    button.setAttribute('aria-label', (followed ? '取消关注 ' : '关注 ') + card.querySelector('h2').textContent);
+    card.hidden = (onlySaved && !followed) || (scope.value !== '' && card.dataset.type !== scope.value);
+    if (!card.hidden) shown++;
+  }
+  all.setAttribute('aria-pressed', String(!onlySaved));
+  saved.setAttribute('aria-pressed', String(onlySaved));
+  document.getElementById('count').textContent = shown + ' 个项目';
+  document.getElementById('empty').hidden = shown !== 0;
+}
+for (const card of cards) card.querySelector('.watch').addEventListener('click', () => {
+  const id = card.dataset.id;
+  if (follows.has(id)) follows.delete(id); else follows.add(id);
+  try { localStorage.setItem(storageKey, JSON.stringify([...follows])); }
+  catch { document.getElementById('note').textContent = '此浏览器限制本地存储，关注仅在本次打开期间有效。'; }
+  render();
+});
+all.onclick = () => { onlySaved = false; render(); };
+saved.onclick = () => { onlySaved = true; render(); };
+scope.onchange = render;
+render();
+</script></body></html>
