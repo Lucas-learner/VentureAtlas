@@ -2,14 +2,15 @@
 
 面向早期投资研究者的 **AI 硬件与 AI 应用早期项目雷达 + 一级市场资金动向观测台**。
 
-[打开看板](pilot/radar.html)。本地浏览器可直接打开，采用轻量浅色/深色极简界面，包含「项目扫描」「资金流向」「信源状态」三个视图，支持按近 7 天/30 天、赛道、主体类型（创业团队/大厂新品/个人开源）、发现路径、市场与信源筛选，并在本地记录「关注」「值得跟进 / 标为噪音」「卡片待改与备注」后导出 JSON 回灌数据库。
+[打开公开只读看板](pilot/radar.html)，或运行 `python3 radar.py serve` 打开本地自用工作台（`http://127.0.0.1:8765/`，所有关注、已读、标噪和备注实时直写 SQLite，无需账号登录）。
 
-## 已确定的主线与边界
+## 核心设计
 
-- **主线定位**：首期打透 **AI 硬件** 与 **AI 应用** 两个赛道，对标阿尔法公社、嘉程资本等早期机构周报口径，兼顾具身机器人、穿戴硬件、世界模型与物理 AI、企业工作流 Agent、垂直行业应用及 Agent 安全/语音配套。
-- **项目卡格式**：卡片采用“一句话定位（≤32 字）+ 核心设计与具体场景（2 句、65–110 字正常字重）+ 1 句待核验缺口”三层速读结构；时间线与原文链接折叠保留用于核验。
-- **主体分层**：明确区分 `创业团队`、`大厂新品` 与 `个人开源`，避免大厂消费硬件或个人极客实验淹没早期团队。
-- **资金流向定位**：以独立视图展示采集窗口内观测到的一级市场融资动向（细分赛道分布、投资轮次、高频投资方、市场分布与产品形态与业务），明确作为样本内方向性观测，不冒充全市场宏观统计。
+- **AIHOT 式零下拉交互 × GoalCal 极简视觉**：取消全部 `<select>` 下拉框，采用全局搜索 + 横向筛选胶囊 + 点击卡片标签反选 + 按日期分组时间流 + 未读筛选 + 卡片/紧凑双视图；点击任意公司卡片或资金表公司名，右侧滑出完整**公司档案抽屉**（含产品概览与重要历史时间线）。
+- **免登录双模式**：
+  - `radar.py serve`：私人本地工作台，支持「关注」「已读」「值得跟进 / 标为噪音」「卡片待改与备注」以及 `+ 收录链接` 实时写入 `var/radar.sqlite3`。
+  - `radar.py export --out pilot/radar.html`：公开静态网页，自动隐藏内部标噪操作，访客「关注 / 已读」留在各自浏览器本地存储。
+- **17 个内置信源（8 中文 + 9 海外）+ 本地微信 RSS 扩展**：内置覆盖 TechCrunch AI、SiliconANGLE、Tech.eu、Crunchbase News、Product Hunt、YC Launches、Show HN、Hackster.io、The Robot Report、投资界、投中网、极客公园、量子位、爱范儿、雷峰网、钛媒体、少数派；微信公众号可通过 `WeWe RSS` / `we-mp-rss` 写入 `sources.local.json`（参考 [sources.local.example.json](sources.local.example.json)）或用 `radar.py add <url>` 单篇剪藏。
 
 ## 自动化流水线运行（`radar.py`）
 
@@ -19,9 +20,10 @@
 python3 radar.py collect --pages 3
 python3 radar.py screen --limit 160 --batch-size 10 --workers 3
 python3 radar.py enrich --limit 28 --workers 3
+python3 radar.py add "https://mp.weixin.qq.com/s/..."
+python3 radar.py serve --port 8765
 python3 radar.py export --out pilot/radar.html
 python3 radar.py stats
-python3 radar.py import-feedback radar-feedback.json
 ```
 
 运行单元测试：
@@ -33,8 +35,9 @@ python3 -m unittest -v test_atlas
 
 ## 文档索引
 
+- [微信公众号信源接入与双模式说明](docs/wechat-sources.md)
 - [VC 周报筛选口径对标（阿尔法公社、嘉程资本等）](docs/vc-weekly-benchmark.md)
-- [v2 前端设计规范（参考 GoalCal 审美体系）](docs/ui-design-spec.md)
+- [前端设计规范（参考 GoalCal 审美体系）](docs/ui-design-spec.md)
 - [v2 30 天拉通验证与改版报告](docs/discovery-validation-v2.md)
 - [系统架构与需求口径（v2 雷达）](docs/architecture.md)
 - [v1 实时发现与写卡质量验证报告（归档）](docs/discovery-validation-v1.md)

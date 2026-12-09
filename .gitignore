@@ -4,4 +4,6 @@ __pycache__/
 var/*.sqlite3
 var/*.sqlite3-*
 var/radar_export.json
+sources.local.json
 /tmp/
+

@@ -24,10 +24,13 @@
   --hw-bg: #ecf5f0; --hw-ink: #264b3b;
   --app-bg: #edf3f9; --app-ink: #233e5c;
   --fund-bg: #f6f1ea; --fund-ink: #5a422b;
+  --feat-bg: #f5efe4; --feat-ink: #7a4e12;
   --danger-ink: #8f2d27; --danger-bg: rgba(143, 45, 39, 0.08);
+  --backdrop: rgba(29, 29, 31, 0.28);
   --radius: 13px;
   --control: 9px;
   --shadow: 0 1px 2px rgba(20, 22, 24, 0.02), 0 8px 24px rgba(20, 22, 24, 0.025);
+  --shadow-panel: -8px 0 28px rgba(20, 22, 24, 0.08);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
 }
 :root[data-theme="dark"] {
@@ -49,8 +52,11 @@
   --hw-bg: rgba(98, 163, 132, 0.17); --hw-ink: #cbe8da;
   --app-bg: rgba(104, 148, 196, 0.17); --app-ink: #d2e3f5;
   --fund-bg: rgba(181, 145, 108, 0.17); --fund-ink: #ebd9c5;
+  --feat-bg: rgba(208, 155, 76, 0.16); --feat-ink: #ebc78a;
   --danger-ink: #f08078; --danger-bg: rgba(240, 128, 120, 0.14);
+  --backdrop: rgba(0, 0, 0, 0.56);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.34);
+  --shadow-panel: -8px 0 28px rgba(0, 0, 0, 0.42);
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
@@ -60,89 +66,116 @@ html, body {
 }
 a { color: var(--ink-body); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 a:hover { color: var(--ink); }
-button, select, input {
+button, input {
   font: inherit; font-size: 13px; color: var(--ink);
   border: 1px solid var(--line-strong); background: var(--surface);
   border-radius: var(--control); padding: 6px 11px;
 }
-button { cursor: pointer; transition: background .15s, border-color .15s; }
+button { cursor: pointer; transition: background .14s, border-color .14s, opacity .14s; }
 button:hover { background: var(--surface-soft); }
 button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.app-shell { min-height: 100dvh; display: grid; grid-template-columns: 218px minmax(0, 1fr); }
+.app-shell { min-height: 100dvh; display: grid; grid-template-columns: 216px minmax(0, 1fr); }
 .sidebar {
   background: var(--sidebar); border-right: 1px solid var(--line);
-  padding: 28px 16px 20px; display: flex; flex-direction: column;
+  padding: 26px 15px 18px; display: flex; flex-direction: column;
   position: sticky; top: 0; height: 100dvh;
   backdrop-filter: blur(22px) saturate(120%);
 }
 .brand { padding: 0 10px; }
-.brand-title { font-size: 19px; font-weight: 700; letter-spacing: -0.03em; }
+.brand-title { font-size: 18px; font-weight: 700; letter-spacing: -0.03em; }
 .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.nav { margin-top: 32px; display: grid; gap: 6px; }
+.nav { margin-top: 28px; display: grid; gap: 5px; }
 .nav-item {
   display: flex; align-items: center; justify-content: space-between;
-  height: 40px; padding: 0 12px; border: 0; background: transparent;
+  height: 39px; padding: 0 12px; border: 0; background: transparent;
   border-radius: var(--control); color: var(--muted); font-size: 14px; font-weight: 500; text-align: left;
 }
 .nav-item:hover { color: var(--ink); background: var(--nav-hover); }
 .nav-item.active { color: var(--ink); background: var(--nav-active); font-weight: 600; }
-.sidebar-foot { margin-top: auto; display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
-.sidebar-foot .meta { font-size: 11px; color: var(--faint); padding: 0 4px; }
-.main { padding: 30px 36px 64px; max-width: 1080px; width: 100%; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
-.page-head h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.03em; }
-.seg { display: inline-flex; background: var(--surface-soft); padding: 3px; border-radius: 10px; border: 1px solid var(--line); gap: 2px; }
-.seg button { border: 0; background: transparent; padding: 5px 13px; border-radius: 7px; color: var(--muted); font-weight: 500; }
-.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
-.filters {
-  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-  padding: 12px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 18px;
+.unread-pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+.sidebar-foot { margin-top: auto; display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.nav-quiet { display: flex; align-items: center; justify-content: space-between; border: 0; background: transparent; padding: 6px 10px; font-size: 12.5px; color: var(--muted); border-radius: 7px; text-align: left; }
+.nav-quiet:hover { color: var(--ink); background: var(--nav-hover); }
+.nav-quiet.active { color: var(--ink); background: var(--nav-active); font-weight: 550; }
+.err-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger-ink); display: inline-block; }
+.main { padding: 28px 36px 64px; max-width: 1060px; width: 100%; }
+.search-wrap { position: relative; max-width: 860px; margin-bottom: 14px; }
+.search-input {
+  width: 100%; height: 40px; border-radius: 999px; background: var(--surface);
+  border: 1px solid var(--line-strong); padding: 0 36px 0 16px; font-size: 13.5px; outline: none;
 }
-.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-left: auto; cursor: pointer; }
-.cards { display: grid; gap: 12px; max-width: 860px; }
+.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--line); }
+.search-clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--muted); padding: 4px 8px; font-size: 14px; }
+.chip-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; max-width: 860px; }
+.chip-sep { width: 1px; height: 16px; background: var(--line-strong); margin: 0 4px; }
+.chip {
+  border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 500;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+}
+.chip:hover { color: var(--ink); background: var(--surface-soft); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.sub-bar {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  max-width: 860px; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 18px;
+}
+.sub-left, .sub-right { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.meta { font-size: 12px; color: var(--muted); }
+.active-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: var(--app-bg); color: var(--app-ink); font-size: 12px; border: 0; }
+.date-group { margin-bottom: 22px; max-width: 860px; }
+.date-head { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 0 0 10px; padding-left: 2px; display: flex; align-items: center; gap: 8px; }
+.cards { display: grid; gap: 10px; }
 article.card {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 18px 22px; box-shadow: var(--shadow);
+  padding: 15px 20px; box-shadow: var(--shadow); cursor: pointer; transition: border-color .15s, opacity .15s;
 }
-.card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
-.pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
-.pill { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 550; }
+article.card:hover { border-color: var(--line-strong); }
+article.card.is-read { opacity: 0.78; }
+article.card.compact { padding: 11px 16px; }
+article.card.compact .lead { display: none; }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+.pills { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 11.5px; color: var(--muted); }
+.pill { padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 550; border: 0; }
+.pill-btn { cursor: pointer; }
+.pill-btn:hover { filter: brightness(0.95); }
 .pill-hw { background: var(--hw-bg); color: var(--hw-ink); }
 .pill-app { background: var(--app-bg); color: var(--app-ink); }
 .pill-fund { background: var(--fund-bg); color: var(--fund-ink); }
+.pill-feat { background: var(--feat-bg); color: var(--feat-ink); }
 .pill-soft { background: var(--surface-soft); color: var(--muted); }
-.card-title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-.card-title-row h2 { margin: 0; font-size: 19px; font-weight: 640; letter-spacing: -0.02em; }
+.card-title-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.card-title-row h2 { margin: 0; font-size: 17.5px; font-weight: 640; letter-spacing: -0.02em; }
 .aliases { font-size: 12px; color: var(--faint); }
-.one-liner { margin: 0 0 6px; font-size: 15px; font-weight: 560; color: var(--ink); line-height: 1.5; }
-.lead { margin: 0 0 10px; font-size: 14px; font-weight: 400; color: var(--ink-body); line-height: 1.72; }
-.open-q {
-  margin: 0 0 10px; padding: 6px 11px; border-left: 2px solid var(--line-strong);
-  font-size: 13px; color: var(--muted); background: var(--surface-soft); border-radius: 0 6px 6px 0;
+.one-liner { margin: 0 0 5px; font-size: 14.5px; font-weight: 540; color: var(--ink); line-height: 1.48; }
+.lead { margin: 0 0 8px; font-size: 13.5px; font-weight: 400; color: var(--ink-body); line-height: 1.68; }
+.card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.foot-actions { display: flex; gap: 5px; align-items: center; }
+.btn-xs { padding: 3px 9px; font-size: 11.5px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); }
+.btn-xs:hover { color: var(--ink); background: var(--surface-soft); }
+.btn-xs[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn-xs.is-issue[aria-pressed="true"] { background: var(--danger-bg); color: var(--danger-ink); border-color: transparent; }
+
+/* Company Profile Drawer */
+.drawer-backdrop { position: fixed; inset: 0; background: var(--backdrop); z-index: 90; display: flex; justify-content: flex-end; }
+.drawer {
+  width: min(560px, 100vw); height: 100%; background: var(--surface); border-left: 1px solid var(--line);
+  box-shadow: var(--shadow-panel); padding: 26px 28px 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
 }
-details { margin-top: 8px; }
-summary { cursor: pointer; font-size: 12.5px; font-weight: 550; color: var(--muted); width: fit-content; }
-summary:hover { color: var(--ink); }
-ol.timeline { margin: 8px 0 4px; padding-left: 18px; font-size: 13px; color: var(--ink-body); }
-ol.timeline li { margin: 5px 0; }
-.card-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
-}
-.foot-left, .foot-right { display: flex; gap: 6px; align-items: center; }
-.btn-subtle { padding: 4px 10px; font-size: 12px; border-radius: 7px; color: var(--muted); border-color: var(--line); background: transparent; }
-.btn-subtle:hover { color: var(--ink); background: var(--surface-soft); }
-.btn-subtle.is-issue[aria-pressed="true"] { background: var(--danger-bg); color: var(--danger-ink); border-color: transparent; }
-.btn-subtle.is-noise[aria-pressed="true"] { background: var(--surface-soft); color: var(--ink); border-color: var(--line-strong); }
-.note-row { margin-top: 8px; display: flex; gap: 8px; }
-.note-row input { width: 100%; font-size: 12.5px; padding: 6px 10px; background: var(--bg); }
-.notice {
-  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px;
-  padding: 10px 14px; font-size: 13px; color: var(--muted); margin-bottom: 16px;
-}
+.drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.drawer-head h2 { margin: 4px 0 2px; font-size: 22px; font-weight: 660; letter-spacing: -0.02em; }
+.drawer-section h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.open-q { padding: 8px 12px; border-left: 2px solid var(--line-strong); font-size: 13px; color: var(--muted); background: var(--surface-soft); border-radius: 0 7px 7px 0; }
+ol.timeline { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-body); }
+ol.timeline li { margin: 8px 0; }
+.drawer-fb { padding: 12px 14px; background: var(--surface-soft); border-radius: 10px; display: grid; gap: 8px; }
+.drawer-fb input { width: 100%; font-size: 12.5px; background: var(--surface); }
+
+/* Funding & Sources */
+.page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.page-head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
+.notice { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
-.panel h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.panel h3 { margin: 0 0 10px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .bar-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin: 6px 0; color: var(--ink-body); }
 .bar-label { min-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-track { flex: 1; height: 6px; background: var(--surface-soft); border-radius: 4px; overflow: hidden; }
@@ -152,14 +185,16 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
 th { background: var(--surface-soft); font-weight: 600; font-size: 12px; color: var(--muted); }
 tr:last-child td { border-bottom: 0; }
+.link-btn { border: 0; background: transparent; padding: 0; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; text-align: left; }
+.modal-card { width: min(460px, 92vw); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow-panel); margin: auto; }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
 [hidden] { display: none !important; }
 @media (max-width: 820px) {
   .app-shell { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; }
+  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px; }
   .nav { margin-top: 0; grid-auto-flow: column; }
   .sidebar-foot { margin-top: 0; margin-left: auto; border-top: 0; padding-top: 0; grid-auto-flow: column; align-items: center; }
-  .main { padding: 20px 16px 48px; }
+  .main { padding: 18px 14px 48px; }
 }
 </style>
 </head>
@@ -171,78 +206,94 @@ tr:last-child td { border-bottom: 0; }
       <div class="brand-sub">AI 硬件与应用雷达</div>
     </div>
     <nav class="nav" aria-label="主视图">
-      <button class="nav-item active" data-view="radar"><span>项目扫描</span><span id="nav-cnt-radar" class="meta"></span></button>
-      <button class="nav-item" data-view="funding"><span>资金流向</span><span id="nav-cnt-fund" class="meta"></span></button>
-      <button class="nav-item" data-view="sources"><span>信源状态</span><span id="nav-cnt-src" class="meta"></span></button>
+      <button class="nav-item active" data-view="radar"><span>项目库</span><span id="nav-unread" class="unread-pill" hidden></span></button>
+      <button class="nav-item" data-view="funding"><span>资金流向</span></button>
+      <button class="nav-item" data-view="watched"><span>我的关注</span></button>
     </nav>
     <div class="sidebar-foot">
-      <button id="theme-toggle">切换深色</button>
-      <button id="export-fb">导出反馈 JSON</button>
-      <div id="gen-time" class="meta"></div>
+      <button class="nav-quiet" data-view="sources"><span>信源状态</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span></button>
+      <button id="theme-toggle" class="nav-quiet">切换深色</button>
+      <button id="open-add" class="nav-quiet" hidden>+ 收录链接</button>
+      <button id="export-fb" class="nav-quiet" hidden>导出反馈 JSON</button>
+      <div id="gen-time" class="meta" style="padding:2px 10px"></div>
     </div>
   </aside>
 
   <main class="main">
     <section id="view-radar">
-      <div class="page-head">
-        <h1>项目扫描</h1>
-        <div class="seg" role="tablist" aria-label="项目范围">
-          <button class="scope-tab" data-scope="all" aria-pressed="true">全部项目</button>
-          <button class="scope-tab" data-scope="watched" aria-pressed="false">我的关注</button>
+      <div class="search-wrap">
+        <input id="site-search" class="search-input" type="search" placeholder="搜索公司名、一句话定位、细分赛道、投资方…">
+        <button id="search-clear" class="search-clear" hidden aria-label="清空搜索">×</button>
+      </div>
+      <div class="chip-bar" id="radar-chips">
+        <button class="chip" data-dom="" aria-pressed="true">全部</button>
+        <button class="chip" data-dom="AI 硬件" aria-pressed="false">AI 硬件</button>
+        <button class="chip" data-dom="AI 应用" aria-pressed="false">AI 应用</button>
+        <span class="chip-sep"></span>
+        <button class="chip" data-focus="startup" aria-pressed="false">仅创业团队</button>
+        <button class="chip" data-focus="featured" aria-pressed="false">本期重点</button>
+        <button class="chip" data-focus="funding" aria-pressed="false">含融资</button>
+        <span class="chip-sep"></span>
+        <button class="chip" data-days="7" aria-pressed="false">近 7 天</button>
+        <button class="chip" data-days="30" aria-pressed="true">近 30 天</button>
+        <button class="chip" data-days="0" aria-pressed="false">全部时间</button>
+      </div>
+      <div class="sub-bar">
+        <div class="sub-left">
+          <span id="radar-count" class="meta"></span>
+          <button id="active-tag-pill" class="active-tag" hidden></button>
+        </div>
+        <div class="sub-right">
+          <button id="btn-unread-only" class="btn-xs" aria-pressed="false">只看未读</button>
+          <button id="btn-density" class="btn-xs" aria-pressed="false">紧凑列表</button>
+          <button id="btn-hide-noise" class="btn-xs" aria-pressed="true" hidden>隐藏噪音</button>
         </div>
       </div>
-      <div class="filters">
-        <select id="f-days">
-          <option value="7">近 7 天</option>
-          <option value="30" selected>近 30 天</option>
-          <option value="0">全部时间</option>
-        </select>
-        <select id="f-domain"><option value="">全部赛道</option><option>AI 硬件</option><option>AI 应用</option></select>
-        <select id="f-entity"><option value="">全部主体</option><option>创业团队</option><option>大厂新品</option><option>个人开源</option></select>
-        <select id="f-signal"><option value="">全部路径</option><option>产品发布</option><option>开源硬件与社区</option><option>创始人动向</option><option>融资动态</option></select>
-        <select id="f-market"><option value="">全部市场</option><option>中国</option><option>美国</option><option>海外其他</option></select>
-        <select id="f-source"><option value="">全部信源</option></select>
-        <span id="radar-count" class="meta"></span>
-        <label class="chk"><input type="checkbox" id="hide-noise" checked> 隐藏已标噪音</label>
-      </div>
-      <div id="radar-list" class="cards"></div>
-      <p id="radar-empty" class="empty" hidden>当前筛选条件下暂无项目，可尝试放宽时间范围或筛选条件。</p>
+      <div id="radar-feed"></div>
+      <p id="radar-empty" class="empty" hidden>当前条件下暂无匹配公司，可尝试切换时间范围或清空筛选。</p>
     </section>
 
     <section id="view-funding" hidden>
-      <div class="page-head">
-        <h1>资金流向</h1>
-      </div>
+      <div class="page-head"><h1>资金流向</h1></div>
       <div class="notice">
-        口径说明：以下汇总本雷达采集窗口内观测到的一级市场融资事件，用于观察资本在细分方向、轮次与产品形态上的分布，不代表全市场精确总额。金额一律保留原文表述。
+        口径说明：以下汇总本雷达采集窗口内观测到的一级市场融资事件，用于观察资本在细分方向、轮次与产品形态上的分布，不代表全市场精确总额。金额保留原文表述。
       </div>
-      <div class="filters">
-        <select id="fund-days">
-          <option value="7">近 7 天</option>
-          <option value="30" selected>近 30 天</option>
-          <option value="0">全部时间</option>
-        </select>
-        <select id="fund-domain"><option value="">全部赛道</option><option>AI 硬件</option><option>AI 应用</option></select>
-        <select id="fund-market"><option value="">全部市场</option><option>中国</option><option>美国</option><option>海外其他</option></select>
-        <span id="fund-count" class="meta"></span>
+      <div class="chip-bar" id="funding-chips">
+        <button class="chip" data-fdays="7" aria-pressed="false">近 7 天</button>
+        <button class="chip" data-fdays="30" aria-pressed="true">近 30 天</button>
+        <button class="chip" data-fdays="0" aria-pressed="false">全部时间</button>
+        <span class="chip-sep"></span>
+        <button class="chip" data-fdom="" aria-pressed="true">全部赛道</button>
+        <button class="chip" data-fdom="AI 硬件" aria-pressed="false">AI 硬件</button>
+        <button class="chip" data-fdom="AI 应用" aria-pressed="false">AI 应用</button>
+        <span class="chip-sep"></span>
+        <button class="chip" data-fmkt="" aria-pressed="true">全部市场</button>
+        <button class="chip" data-fmkt="中国" aria-pressed="false">中国</button>
+        <button class="chip" data-fmkt="美国" aria-pressed="false">美国</button>
+        <button class="chip" data-fmkt="海外其他" aria-pressed="false">海外其他</button>
+        <span id="fund-count" class="meta" style="margin-left:auto"></span>
       </div>
       <div class="grid" id="funding-stats"></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>日期</th><th>项目</th><th>细分赛道</th><th>市场</th><th>轮次</th><th>原文金额</th><th>投资方</th><th>产品形态与业务</th><th>来源</th></tr></thead>
+          <thead><tr><th>日期</th><th>公司</th><th>细分赛道</th><th>市场</th><th>轮次</th><th>原文金额</th><th>投资方</th><th>产品形态与业务</th><th>来源</th></tr></thead>
           <tbody id="fund-rows"></tbody>
         </table>
       </div>
     </section>
 
+    <section id="view-watched" hidden>
+      <div class="page-head"><h1>我的关注</h1><span id="watched-count" class="meta"></span></div>
+      <div id="watched-list" class="cards"></div>
+      <p id="watched-empty" class="empty" hidden>还没有关注或标为“值得跟进”的公司。点击项目卡片右上角「关注」即可加入追踪列表。</p>
+    </section>
+
     <section id="view-sources" hidden>
-      <div class="page-head">
-        <h1>信源状态</h1>
-      </div>
+      <div class="page-head"><h1>信源状态</h1></div>
       <div class="grid" id="llm-stats"></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>信源</th><th>类型</th><th>状态</th><th>时间跨度</th><th>累计采集</th><th>粗筛保留</th><th>粗筛淘汰</th><th>入库项目</th><th>备注 / 错误</th></tr></thead>
+          <thead><tr><th>信源</th><th>类型</th><th>状态</th><th>时间跨度</th><th>累计采集</th><th>粗筛保留</th><th>粗筛淘汰</th><th>入库公司</th><th>备注 / 错误</th></tr></thead>
           <tbody id="source-rows"></tbody>
         </table>
       </div>
@@ -250,78 +301,216 @@ tr:last-child td { border-bottom: 0; }
   </main>
 </div>
 
-<script id="atlas-data" type="application/json">{"generated_at": "2026-12-09T14:21:36+00:00", "reference_date": "2026-12-09", "projects": [{"id": "qwen4-35b-phone-npu-engi-e346bc42", "name": "Qwen4-35B Phone NPU Engine", "aliases": ["bare-metal Hexagon LLM engine", "redp314 LLM engine"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "海外其他", "one_liner": "给端侧开发者：单芯片裸机C引擎跑35B大模型", "entity_type": "个人开源", "signal_type": "开源硬件与社区", "lead": "核心设计是纯C手写、只服务单一模型与芯片的裸机引擎：整个混合专家层熔合进NPU的8MB片上内存，20B Engram表11.5GB直接从闪存流式读取、不进内存。具体场景：作者在12GB的Galaxy Z Fold 8上以6GB占用运行Qwen4-35B-A3B，读约520、写约22词元每秒。", "open_question": "是否有可复现代码仓库与第三方基准，验证22词元每秒写速的稳定性？", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.ycombinator.com/item?id=50820622", "source": "Show HN", "signal_date": "2026-12-09", "signal_type": "开源硬件与社区", "summary": "开发者在Show HN展示自研C引擎，在Galaxy Z Fold 8 NPU上以6GB内存运行Qwen4-35B，读520写22词元每秒。", "evidence_url": "https://twitter.com/redp314/status/2130027338125721705", "evidence_label": "Show HN自研引擎展示", "funding": null}], "feedback": null}, {"id": "overland-ai-95cb1341", "name": "Overland AI", "aliases": ["Overland AI Inc."], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "为美军提供自主军用运输车队的初创公司", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "核心设计是基于现役MRZR军车平台打造IBEX无人运输车，可直接复用现有供应链与备件体系；另售Spark模块，可为存量军车加装激光雷达等自主能力。场景：IBEX可运载2000磅货物、时速35英里，并支持JP-8等军用燃料以简化前线补给。", "open_question": "IBEX与Spark在实战或军事演练中的可靠性验证数据尚缺。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://siliconangle.com/2026/12/08/overland-ai-raises-360m-to-develop-autonomous-military-vehicles/", "source": "SiliconANGLE", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "Overland AI获3.6亿美元融资，含Benchmark领投的3亿美元股权及6000万美元债权。", "evidence_url": "https://siliconangle.com/2026/12/08/overland-ai-raises-360m-to-develop-autonomous-military-vehicles/", "evidence_label": "获3.6亿美元融资", "funding": {"amount_raw": "$360M（$300M股权+$60M债权）", "investors": ["Benchmark", "NEA", "Sands Capital", "TriplePoint Capital", "Erebor Bank"], "round": "股权+风险债权混合", "summary": "为美军研发IBEX自主运输车及Spark存量车自主化模块"}}], "feedback": null}, {"id": "onbox-6221f4b1", "name": "Onbox", "aliases": [], "canonical_url": "https://www.onbox.ing/en", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "给AI原生创业团队用的客服Agent，从Claude Code一条命令部署", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "Onbox的核心设计是让客服Agent在AI编程工具内完成安装与配置，并自动从历史消息和接入工具中构建、维护自身的记忆与技能，同时内置护栏防止失控。具体场景：用户运行一条安装命令后，8分钟内Agent接管邮箱客服，自动识别用户报告的2.4.1版本崩溃缺陷并给出升级修复答复。", "open_question": "真实客户下解决率、转人工比例与护栏拦截效果均缺乏量化数据。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.ycombinator.com/item?id=50821990", "source": "Show HN", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "创始人在Show HN发布Onbox，可从Claude Code或Codex一键部署的客服Agent，支持多渠道自动应答与人工接管。", "evidence_url": "https://www.onbox.ing/en", "evidence_label": "Show HN产品发布", "funding": null}], "feedback": null}, {"id": "lensing-2a099a39", "name": "Lensing", "aliases": ["Lensing Inc."], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "给财务团队用的AI原生ERP，自动处理记账并保留人工审批权", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "最有价值的设计是内嵌Agent运行时与Live Sandbox机制：AI代理可在生产数据上模拟操作但不改动真实账目，经自动测试和人工审批后才合并入账，类似代码分支流程。例如企业可在沙盒中模拟替代定价策略或财务预测，验证后再决定是否写入正式账簿。", "open_question": "Live Sandbox在真实财务审计与合规场景下的可靠性尚无客户验证", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://siliconangle.com/2026/12/09/lensing-brings-ai-agents-to-erp-with-a-sandboxed-approach-to-automation/", "source": "SiliconANGLE", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "Lensing发布AI原生ERP，含对话界面、自然语言仪表盘及7个财务自动化AI代理。", "evidence_url": "https://siliconangle.com/2026/12/09/lensing-brings-ai-agents-to-erp-with-a-sandboxed-approach-to-automation/", "evidence_label": "AI原生ERP产品发布", "funding": null}], "feedback": null}, {"id": "reflection-robotics-1a2f8cd1", "name": "Reflection Robotics", "aliases": [], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "给电子制造工厂用，演示一次即可教会机械臂完成精密装配", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "基于Transformer的基础模型RM-1，号称数百万台存量工厂机械臂兼容，仅需简短演示即可学会分拣、拧紧等精细操作；视频展示多条机械臂协同，把Arduino电路板放入散热器外壳并拧入螺丝固定。", "open_question": "RM-1在真实产线的任务成功率与泛化能力尚待第三方验证。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://techcrunch.com/2026/12/09/reflection-robotics-new-model-aims-to-one-shot-electronics-manufacturing/", "source": "TechCrunch AI", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "Reflection Robotics发布首个基础模型RM-1，并完成1200万美元种子轮，由Cota Capital与Fusion Fund联合领投。", "evidence_url": "https://techcrunch.com/2026/12/09/reflection-robotics-new-model-aims-to-one-shot-electronics-manufacturing/", "evidence_label": "one-shot electronics manufacturing", "funding": {"amount_raw": "1200万美元", "investors": ["Cota Capital", "Fusion Fund"], "round": "种子轮", "summary": "训练可快速示教精密任务的机器人基础模型RM-1，兼容存量工厂机械臂。"}}], "feedback": null}, {"id": "trame-labs-17920c03", "name": "Trame Labs", "aliases": ["Trame"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "垂直行业应用", "market": "海外其他", "one_liner": "给财务团队用AI自动化财务后台工作", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "为财务团队构建AI驱动的基础设施，瞄准账务、对账等后台流程的自动化；目前仅披露融资用途与方向，具体产品形态、目标客户与落地案例尚待公开。", "open_question": "AI基础设施具体覆盖哪些财务流程？有无首批客户验证？", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://tech.eu/2026/12/09/trame-labs-vision-for-ai-driven-finance-teams-attracts-4m-in-funding/", "source": "Tech.eu", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "Trame Labs获400万美元融资，SISTAFUND领投，Passion Capital与Arāya Ventures跟投。", "evidence_url": "https://tech.eu/2026/12/09/trame-labs-vision-for-ai-driven-finance-teams-attracts-4m-in-funding/", "evidence_label": "AI基础设施赋能财务团队", "funding": {"amount_raw": "$4M", "investors": ["SISTAFUND", "Passion Capital", "Arāya Ventures"], "round": "未披露", "summary": "面向财务团队的AI基础设施产品，具体形态待公开"}}], "feedback": null}, {"id": "proj-6ec94e56", "name": "汉阳科技", "aliases": ["深圳汉阳科技", "Yarbo"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "中国", "one_liner": "给北美等高降雪地区家庭与物业，自动扫雪并四季可用", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "汉阳科技以“1+N”模块化架构为核心，先打穿高难度的重载扫雪主机底座，再换装模组兼容割草、吹叶，让一台机器全年不闲置。该模式已在Yarbo Y系列完成市场验证，今年新推的紧凑型M系列在Kickstarter众筹超360万美金，切入中小家庭入门市场。", "open_question": "商用重型扫雪机型尚未量产，商用场景可靠性与订单验证待确认。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.pedaily.cn/202612/573040.shtml", "source": "投资界 Pedaily", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "汉阳科技完成近2亿元新一轮融资，由孚腾资本、元禾璞华等投资，用于扫雪模组迭代与产能扩建。", "evidence_url": "https://news.pedaily.cn/202612/573040.shtml", "evidence_label": "近2亿元融资", "funding": {"amount_raw": "近2亿元", "investors": ["孚腾资本", "元禾璞华", "张科垚坤", "谷雨嘉禾"], "round": "新一轮", "summary": "消费级扫雪机器人，模块化架构覆盖家庭到商用扫雪"}}], "feedback": null}, {"id": "oppo-ai-d3b33749", "name": "OPPO AI 心力球", "aliases": ["心力球", "OPPO Personal AI 硬件"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "中国", "one_liner": "给个人用户的随身智能体，持续记录跟进日常事务与成长", "entity_type": "大厂新品", "signal_type": "产品发布", "lead": "心力球是 OPPO 推出的 9.8 克可穿戴个人智能体，主打最长 24 小时连续感知记录，而非单纯录音。典型场景：线下沟通与临时想法散落在各时段，心力球持续采集上下文，帮用户跟进事务并复盘经历。", "open_question": "连续记录下的留存率与用户愿付费的服务形态尚无公开验证数据", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "http://www.geekpark.net/news/375094", "source": "极客公园 GeekPark", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "OPPO AI 新硬件实验室负责人在极客公园 IF 2027 分享心力球产品及个人智能体十大判断", "evidence_url": "http://www.geekpark.net/news/375094", "evidence_label": "9.8克24小时记录", "funding": null}], "feedback": null}, {"id": "proj-9c235769", "name": "媲美科技", "aliases": ["深圳媲美科技", "Lychee AI"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "中国", "one_liner": "为内容生产者和硬件厂商提供端侧语音模型，低成本实现自然语音交互", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "最有价值的设计是以大模型生成语音作示范，把精准情感控制迁移到2000万至5000万参数的小模型，压到端侧硬件可承受的成本。如泡茶机厂商导入茶叶知识实现离线对话，遇到复杂问题再联网调用更强的大模型。", "open_question": "断网场景下小模型的交互稳定性与端侧芯片实测效果待验证", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.pedaily.cn/202612/573034.shtml", "source": "投资界 Pedaily", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "媲美科技完成数千万元天使+轮融资，沐曦股份与孚腾资本领投，聚焦端侧语音交互。", "evidence_url": "https://news.pedaily.cn/202612/573034.shtml", "evidence_label": "天使+轮融资领投", "funding": {"amount_raw": "数千万元", "investors": ["沐曦股份", "孚腾资本"], "round": "天使+轮", "summary": "端侧语音基础模型公司，布局配音、多语种合成与实时交互三款模型"}}], "feedback": null}, {"id": "ai-f1d072f6", "name": "即梦 AI", "aliases": ["Jimeng AI", "Dreamina"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "中国", "one_liner": "给影像创作者的AI视频全流程创作工具，从单次生成走向完整作品交付", "entity_type": "大厂新品", "signal_type": "产品发布", "lead": "在 Seedance 2.0/2.5 模型之上构建场景化工具层，覆盖剧本、角色场景管理、分镜与后期。具体场景：不足5人的团队用即梦一两个月完成一部8-12集轻剧集，并发行至抖音、红果及中长视频平台获得收益。", "open_question": "生成可控性与反复修改的算力成本能否支撑长剧集持续商业化交付", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "http://www.geekpark.net/news/375098", "source": "极客公园 GeekPark", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "即梦AI接入Seedance 2.0/2.5，推出3D导演台、短剧工作室、营销工作室，延伸至完整创作流程", "evidence_url": "http://www.geekpark.net/news/375098", "evidence_label": "即梦AI对谈实录", "funding": null}], "feedback": null}, {"id": "litematte-5d5ab583", "name": "LiteMatte", "aliases": [], "canonical_url": "https://github.com/discipulab/LiteMatte", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "美国", "one_liner": "给视频通话用户轻量实时抠像，低性能设备也能换背景", "entity_type": "个人开源", "signal_type": "产品发布", "lead": "LiteMatte 是一个逆向自研的轻量级实时背景移除模型，主打在弱算力设备上跑出人像分割，质量与性能优于多数同类轻量方案。典型场景：低配笔记本用户开视频会议时无需绿幕即可实时替换杂乱背景。", "open_question": "在主流视频会议软件上的实际抠像质量与帧率实测数据待验证", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.ycombinator.com/item?id=50820494", "source": "Show HN", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "开发者在 HN 发布开源模型 LiteMatte，面向视频通话的轻量实时背景移除与人像分割。", "evidence_url": "https://github.com/discipulab/LiteMatte", "evidence_label": "Show HN 开源发布", "funding": null}], "feedback": null}, {"id": "meta-muse-charm-ea83b7e8", "name": "Meta Muse Charm", "aliases": ["Muse Charm"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "美国", "one_liner": "给想随时用AI助手的人：挂饰形态，免掏手机对话办事", "entity_type": "大厂新品", "signal_type": "产品发布", "lead": "最有价值的设计是把AI助手做成随身挂饰：小屏里住着一位电子宠物角色，但它反过来照顾你、替你处理日常事务。场景是通勤路上不必掏出手机，抬手即可与挂件中的角色对话完成任务。", "open_question": "与手机AI助手相比，299美元挂饰的用户留存价值待验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.hackster.io/news/meta-s-299-muse-charm-is-a-tamagotchi-for-the-ai-era-b1dead0f17d3", "source": "Hackster.io", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "Meta发布售价299美元的AI伴侣挂饰Muse Charm，屏幕宠物角色为用户提供随身AI交互。", "evidence_url": "https://www.hackster.io/news/meta-s-299-muse-charm-is-a-tamagotchi-for-the-ai-era-b1dead0f17d3", "evidence_label": "Tamagotchi for the AI era", "funding": null}], "feedback": null}, {"id": "contextpath-2619de52", "name": "ContextPath", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "海外其他", "one_liner": "帮企业判断哪些任务可自动化并让AI工具跟上业务变化", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "其核心设计是持续跟踪企业内部流程与工具变化，评估任务是否适合自动化，并驱动现有AI工具随业务变更同步更新。场景中，当团队工作流程调整后，软件可重新评估各任务的自动化优先级，避免AI按旧流程执行。", "open_question": "缺企业客户落地证据：已有多少付费客户及自动化决策效果数据？", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://news.crunchbase.com/ai/contextpath-enterprise-ai-sabir-alizada-majdi-haouech-meta/", "source": "Crunchbase News", "signal_date": "2026-12-08", "signal_type": "融资动态", "summary": "伦敦ContextPath获650万美元首轮外部融资，创始人为前Meta工程师。", "evidence_url": "https://news.crunchbase.com/ai/contextpath-enterprise-ai-sabir-alizada-majdi-haouech-meta/", "evidence_label": "Crunchbase独家报道", "funding": {"amount_raw": "$6.5M", "investors": [], "round": "Seed", "summary": "企业AI软件，评估任务自动化并同步更新AI工具"}}], "feedback": null}, {"id": "lumen-ef3b7f36", "name": ".lumen", "aliases": ["dotlumen"], "canonical_url": "https://dotlumen.com", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "海外其他", "one_liner": "为视障人士提供智能眼镜，实时感知导航避障", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "其价值在于把为视障人士设计的空间感知智能眼镜做成轻量头戴形态，用摄像头与算法替代导盲犬完成障碍物识别与路径提示。创始人Cornel Amariei在采访中表示，同一套感知技术正被拓展至机器人等实体智能场景，开辟第二条商业化路径。", "open_question": "眼镜感知技术迁移至机器人场景的量产成本与订单验证仍缺失。", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://tech.eu/2026/12/08/how-lumen-turned-an-assistive-technology-challenge-into-a-physical-ai-opportunity/", "source": "Tech.eu", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "Tech.eu专访.lumen创始人，披露其视障辅助智能眼镜向实体智能/机器人领域拓展的产品方向。", "evidence_url": "https://tech.eu/2026/12/08/how-lumen-turned-an-assistive-technology-challenge-into-a-physical-ai-opportunity/", "evidence_label": "Tech.eu创始人专访", "funding": null}], "feedback": null}, {"id": "bites-44a8b851", "name": "Bites", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "美国", "one_liner": "帮食客绕过外卖平台直连餐厅点餐省钱", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "Bites 的核心机制是让消费者通过自有应用及 ChatGPT 等 AI 助手直连餐厅下单，绕开 DoorDash 等平台抽成。创始人调研约200家餐厅后发现平台最高抽成30%逼餐厅涨价，一份17美元沙拉常被加价到23美元，Bites 借此把差价让利给用户和商家。", "open_question": "直连模式下配送履约如何组织、餐厅实际到手成本能否下降待验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://techcrunch.com/2026/12/08/grubhub-co-founders-ai-native-food-ordering-startup-bites-raises-6-million/", "source": "TechCrunch AI", "signal_date": "2026-12-08", "signal_type": "融资动态", "summary": "AI原生点餐平台Bites获Google Ventures领投600万美元种子轮，用于全美扩张。", "evidence_url": "https://techcrunch.com/2026/12/08/grubhub-co-founders-ai-native-food-ordering-startup-bites-raises-6-million/", "evidence_label": "GV领投种子轮", "funding": {"amount_raw": "$6M", "investors": ["Google Ventures"], "round": "Seed", "summary": "AI原生餐饮点单平台，直连消费者与餐厅，绕开外卖平台抽成"}}], "feedback": null}, {"id": "aircaps-ai-live-1-888c8f9a", "name": "AirCaps AI Live-1", "aliases": ["AirCaps AI"], "canonical_url": "https://aircaps.ai", "domain": "AI 应用", "sub_sector": "Agent安全与配套", "market": "美国", "one_liner": "给语音Agent开发者用的流式语音识别API，解决打断、噪音与混语难题", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "Live-1基于语义与语调判断用户是否说完话，而非固定静音时长，并在说话结束后9毫秒返回最终文本。具体场景：通话者在汽车里念卡号时中途停顿，模型不会误切断，同时屏蔽背景电视声，只转写与Agent对话的人。", "open_question": "第三方基准第一的实际延迟与准确率能否在客户真实通话环境中复现？", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.ycombinator.com/launches/ZNe-aircaps-ai-live-1-world-s-fastest-and-most-accurate-speech-to-text-for-voice-agents", "source": "YC Launches", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "YC F25团队AirCaps AI发布语音Agent专用流式语音识别模型Live-1，按0.2美元/小时计费。", "evidence_url": "https://www.ycombinator.com/launches/ZNe-aircaps-ai-live-1-world-s-fastest-and-most-accurate-speech-to-text-for-voice-agents", "evidence_label": "YC Launches产品发布帖", "funding": null}], "feedback": null}, {"id": "oak-4-lite-dec06d2d", "name": "OAK 4 Lite", "aliases": ["Luxonis OAK 4 Lite"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "美国", "one_liner": "给机器人与边缘视觉开发者用的超小型端侧深度感知智能相机", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "OAK 4 Lite 将三颗图像传感器与单板计算机集成于一体，可在相机本地运行 AI 推理和立体深度计算，无需外接主机；针对弱光或低纹理场景还可选配 ToF 传感器补全深度信息。", "open_question": "相比上一代OAK，端侧深度精度与功耗表现提升幅度待实测验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.hackster.io/news/luxonis-shrinks-the-oak-4-depth-sensing-smart-camera-meet-the-teeny-tiny-oak-4-lite-88810f949c27", "source": "Hackster.io", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "Luxonis 发布 RVC4 系列新品 OAK 4 Lite 超小型一体式深度感知智能相机。", "evidence_url": "https://www.hackster.io/news/luxonis-shrinks-the-oak-4-depth-sensing-smart-camera-meet-the-teeny-tiny-oak-4-lite-88810f949c27", "evidence_label": "OAK 4 Lite 新品发布", "funding": null}], "feedback": null}, {"id": "burro-c6ba45f1", "name": "Burro", "aliases": ["Burro Inc."], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "给农场和工地班组用的户外自主运输机器人", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "与人形路线相反，Burro 采用极简耐用的卡车形态全自主机器人：旗舰机型 Burro Grande 44 搭载 44 马力动力，可在葡萄园、苗圃与工地无人跟随人力班组，承担拖车运输、重物搬运与作物喷洒等重体力作业。", "open_question": "规模化连续作业下的单机经济性与故障率仍待验证。", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://siliconangle.com/2026/12/08/agricultural-and-industrial-robotics-firm-burro-bags-30m-in-funding/", "source": "SiliconANGLE", "signal_date": "2026-12-08", "signal_type": "融资动态", "summary": "费城管业机器人公司Burro获3000万美元C轮融资，累计融资6300万美元。", "evidence_url": "https://siliconangle.com/2026/12/08/agricultural-and-industrial-robotics-firm-burro-bags-30m-in-funding/", "evidence_label": "SiliconANGLE融资报道", "funding": {"amount_raw": "$30M（累计$63M）", "investors": ["Capri Ventures", "Catalyst Investors", "Capagro", "Voyager Capital", "AT&T Ventures"], "round": "Series C", "summary": "面向农场、葡萄园与工地的卡车形态户外自主作业机器人，主打重载运输与喷洒。"}}], "feedback": null}, {"id": "happywan-ec9b5f67", "name": "千问创作 HappyWan", "aliases": ["HappyWan", "千问创作"], "canonical_url": "https://create.qianwen.com/", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "中国", "one_liner": "给短视频创作者用，一次生成45秒高质量AI视频", "entity_type": "大厂新品", "signal_type": "产品发布", "lead": "HappyWan为阿里新一代视频生成模型，可一次性生成45秒视频，并支持按时间戳精准修改人物、物品、台词与语言。例如创作者上传线稿与故事板作参考，模型将其转化为连贯成片，省去逐段重拍的麻烦。", "open_question": "真实用户成片的画质与编辑稳定性是否达到可商用水平？", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.qbitai.com/2026/12/516091.html", "source": "量子位 QbitAI", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "千问创作首发上线阿里视频生成模型HappyWan，首次生成限时免费，已在PC端与APP开放。", "evidence_url": "https://www.qbitai.com/2026/12/516091.html", "evidence_label": "千问创作首发上线", "funding": null}], "feedback": null}, {"id": "nothing-ai-c65e45b2", "name": "Nothing AI 笔记耳机", "aliases": ["Nothing Note-Taking Earbuds", "Nothing"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "海外其他", "one_liner": "给会议密集人群的随身录音转写笔记耳机", "entity_type": "大厂新品", "signal_type": "产品发布", "lead": "Nothing 把笔记录音功能做进 199 美元的 TWS 耳机，沿用用户已习惯随身携带的耳机形态，免去为记笔记额外佩戴或充电新硬件。场景：用户开会时直接佩戴耳机，即可录制并转写面对面会议内容，生成会议纪要。", "open_question": "实际会议转写准确率与多说话人识别效果待验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://techcrunch.com/2026/12/08/nothings-199-notetaking-earbuds-are-the-companys-first-bet-at-ai-productivity/", "source": "TechCrunch AI", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "Nothing 发布 199 美元 AI 笔记耳机，可录制转写会议，为其首款 AI 生产力硬件。", "evidence_url": "https://techcrunch.com/2026/12/08/nothings-199-notetaking-earbuds-are-the-companys-first-bet-at-ai-productivity/", "evidence_label": "199美元笔记耳机", "funding": null}], "feedback": null}, {"id": "canva-cora-acc6fa08", "name": "Canva Cora", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "海外其他", "one_liner": "给设计团队用，一次生成整套可继续编辑的项目稿", "entity_type": "大厂新品", "signal_type": "产品发布", "lead": "材料仅确认其为可生成整套项目且结果可编辑的设计智能体，未披露输入方式、模板库与协作边界。当前可核实场景是：用户拿到整套初稿后仍需进入编辑器逐页改文案、换图与调排版。", "open_question": "能否验证生成质量、编辑自由度与团队协作权限？", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.producthunt.com/products/canva", "source": "Product Hunt", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "2026-12-08 Product Hunt 收录 Canva Cora：可建整套项目且可编辑的设计智能体。", "evidence_url": "https://www.producthunt.com/products/canva", "evidence_label": "Canva Cora", "funding": null}], "feedback": null}, {"id": "agility-robotics-digit-7092ec41", "name": "Agility Robotics Digit", "aliases": ["Agility Digit", "Digit 5"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "给军机维护团队：人形机器人辅助飞机巡检", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "最大价值在于把人形机器人纳入多机协同体系：Asylon获美军SBIR合同后，将Agility的Digit人形机器人接入其DroneIQ指挥控制平台，与Guardian无人机、DroneDog四足机器人协作。具体场景：佐治亚州罗宾斯空军基地的华纳罗宾斯航空后勤中心，Digit承担需灵活操作能力的自主飞机巡检任务。", "open_question": "Digit在18个月合同期内能否稳定完成飞机巡检并达到军方验收指标？", "first_seen": "2026-12-03", "updated_at": "2026-12-03", "signals": [{"raw_url": "https://www.therobotreport.com/u-s-air-force-to-test-agilitys-digit-humanoid-in-aircraft-inspections/", "source": "The Robot Report", "signal_date": "2026-12-03", "signal_type": "产品发布", "summary": "Agility宣布Digit人形机器人将随Asylon进入美国空军飞机检测应用，为其上市后首个新部署测试。", "evidence_url": "https://www.therobotreport.com/u-s-air-force-to-test-agilitys-digit-humanoid-in-aircraft-inspections/", "evidence_label": "空军基地巡检部署", "funding": null}], "feedback": null}, {"id": "fly-media-1a4f888c", "name": "Fly Media", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "海外其他", "one_liner": "帮内容方打造AI虚拟网红，长期连载内容吸粉变现", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "Fly Media 的核心设计是打造可长期连载的 AI 动画虚拟角色：虚拟网红 Malu Sinistra 每周在 YouTube 更新半小时以上动画肥皂剧，粉丝会追问她的服装与日常生活，公司凭此获 1000 万美元融资并计划拓展美国市场。", "open_question": "AI动画剧集在美国市场的观众留存与商业变现能力待验证", "first_seen": "2026-12-03", "updated_at": "2026-12-03", "signals": [{"raw_url": "https://news.crunchbase.com/media-entertainment/fly-media-brazil-malu-sinistra-ai-youtube-influencers/", "source": "Crunchbase News", "signal_date": "2026-12-03", "signal_type": "融资动态", "summary": "巴西 Fly Media 获 1000 万美元融资，拟将 AI 动画虚拟角色内容拓展至美国市场。", "evidence_url": "https://news.crunchbase.com/media-entertainment/fly-media-brazil-malu-sinistra-ai-youtube-influencers/", "evidence_label": "Crunchbase独家报道", "funding": {"amount_raw": "$10M", "investors": [], "round": "未披露", "summary": "AI虚拟网红角色与动画剧集内容公司，拓展美国市场"}}], "feedback": null}, {"id": "realsense-57372c6e", "name": "RealSense", "aliases": ["英特尔RealSense分拆公司"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "给机器人厂商提供3D深度相机感知方案", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "核心是3D深度相机硬件与机器人感知技术，此前从英特尔分拆独立运营。具体场景：为AMR与人形机器人提供深度视觉输入，公司成立仅17个月即被Cognex以5亿美元现金收购，放弃了原计划2028年IPO。", "open_question": "并入Cognex后能否保留独立决策权并维持机器人客户优先级？", "first_seen": "2026-12-02", "updated_at": "2026-12-02", "signals": [{"raw_url": "https://www.therobotreport.com/realsense-left-one-big-company-why-is-it-joining-another/", "source": "The Robot Report", "signal_date": "2026-12-02", "signal_type": "融资动态", "summary": "Cognex完成以约5亿美元现金收购RealSense，后者自英特尔分拆后放弃IPO计划。", "evidence_url": "https://www.therobotreport.com/realsense-left-one-big-company-why-is-it-joining-another/", "evidence_label": "Cognex收购RealSense", "funding": {"amount_raw": "约5亿美元现金", "investors": ["Cognex"], "round": "并购", "summary": "机器人3D深度相机厂商，自英特尔分拆17个月后被工业视觉巨头收购。"}}], "feedback": null}, {"id": "rhosie-rhem-labs-9f59b4d4", "name": "Rhosie（Rhem Labs）", "aliases": ["Rhosie", "Rhem Labs"], "canonical_url": "https://rhem.ai", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "为照护失能或失智老人的家庭，提供全天候全自主护理机器人", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "Rhosie 采用自研合成神经系统 AEON-1 加六组可插拔健康传感器，全程本地决策、拒绝任何远程接管。用户只需一句语音如\"黄昏后留意爸爸是否游荡\"，机器人便自动巡逻，发现跌倒或游走即刻通知家属。", "open_question": "尚无量产机，需验证真实家庭中长期自主护理的安全性与可靠性", "first_seen": "2026-11-30", "updated_at": "2026-11-30", "signals": [{"raw_url": "https://www.ycombinator.com/launches/Xi2-meet-rhosie-the-fully-autonomous-care-robot", "source": "YC Launches", "signal_date": "2026-11-30", "signal_type": "产品发布", "summary": "YC 2026秋批次孵化项目发布全自主护理机器人Rhosie，开启免费Beta申请，预计2027年Q3交付。", "evidence_url": "https://www.ycombinator.com/launches/Xi2-meet-rhosie-the-fully-autonomous-care-robot", "evidence_label": "YC Launches发布", "funding": {"amount_raw": "未披露", "investors": ["Y Combinator"], "round": "YC孵化（Beta阶段）", "summary": "全自主家庭护理机器人，定位替代高价人工护工"}}], "feedback": null}, {"id": "orchard-ai-134471ec", "name": "Orchard AI", "aliases": ["Orchard AI（约翰迪尔旗下）"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "垂直行业应用", "market": "美国", "one_liner": "帮高价值作物种植者逐棵监测果树长势与产量", "entity_type": "创业团队", "signal_type": "融资动态", "lead": "其车载AI相机对农场每棵树、每根藤逐棵拍摄数百张图像，分析果数、果径、颜色与冠层数据，配合FruitScope平台可视化呈现。典型场景：果园经营者用其数据获得逐树产量预估与果实大小分级，指导采收与肥水决策。", "open_question": "收购金额及并入迪尔后的商业化落地节奏未披露", "first_seen": "2026-11-23", "updated_at": "2026-11-23", "signals": [{"raw_url": "https://www.therobotreport.com/how-does-orchard-ai-fit-into-john-deeres-technology-portfolio/", "source": "The Robot Report", "signal_date": "2026-11-23", "signal_type": "融资动态", "summary": "约翰迪尔收购旧金山的作物智能创企Orchard AI，强化其农业AI技术组合。", "evidence_url": "https://www.therobotreport.com/how-does-orchard-ai-fit-into-john-deeres-technology-portfolio/", "evidence_label": "迪尔收购Orchard AI", "funding": {"amount_raw": "未披露", "investors": ["John Deere"], "round": "并购（被John Deere收购）", "summary": "车载AI相机逐树采集作物数据，配FruitScope农业管理平台"}}], "feedback": null}, {"id": "resin-technologies-e456838a", "name": "Resin Technologies", "aliases": [], "canonical_url": "https://resintechnologies.com/", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "美国", "one_liner": "给硬件团队用AI加速定制电路板设计打样", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "核心机制是自研AI设计软件辅助选型、原理图审查与布线，在投板前拦截错误，再由工程师完成制造与验证交付。某客户的高密度多层板此前需数月，Resin数天内交付，帮其赶上了关键节点。", "open_question": "AI设计软件相比传统设计所缩短周期与降错率缺少可复现数据验证", "first_seen": "2026-11-19", "updated_at": "2026-11-19", "signals": [{"raw_url": "https://www.ycombinator.com/launches/Xkb-resin-technologies-ai-enabled-electronics-firm", "source": "YC Launches", "signal_date": "2026-11-19", "signal_type": "产品发布", "summary": "YC Fall 2026孵化的AI电路设计公司Resin Technologies发布服务，上线两周年化收入达六位数。", "evidence_url": "https://www.ycombinator.com/launches/Xkb-resin-technologies-ai-enabled-electronics-firm", "evidence_label": "YC Launches发布", "funding": {"amount_raw": "未披露", "investors": ["Y Combinator", "Anthropic与YC系天使投资人"], "round": "YC孵化", "summary": "AI辅助PCB设计与打样服务，覆盖机器人、可穿戴等硬件团队"}}], "feedback": null}, {"id": "switch-ai-8a68d665", "name": "Switch AI", "aliases": ["Switch"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "给用Slack/Teams的团队：让AI agent当协作队友", "entity_type": "创业团队", "signal_type": "产品发布", "lead": "Switch AI 将 AI agents 直接接入 Slack 或 Teams，让 agent 像队友一样参与团队协作对话。目前仅披露这一方向，具体产品形态与功能细节待公开。", "open_question": "AI agent在Slack/Teams中的实际任务完成能力与稳定性如何验证？", "first_seen": "2026-11-09", "updated_at": "2026-11-09", "signals": [{"raw_url": "https://www.producthunt.com/products/switch-11", "source": "Product Hunt", "signal_date": "2026-11-09", "signal_type": "产品发布", "summary": "Switch AI 在 Product Hunt 发布，主打让 AI agents 成为 Slack/Teams 中的协作队友。", "evidence_url": "https://www.producthunt.com/products/switch-11", "evidence_label": "Product Hunt 发布", "funding": null}], "feedback": null}], "funding": {"events": [{"project_id": "proj-9c235769", "project_name": "媲美科技", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "中国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "天使+轮", "amount_raw": "数千万元", "investors": ["沐曦股份", "孚腾资本"], "summary": "端侧语音基础模型公司，布局配音、多语种合成与实时交互三款模型", "evidence_url": "https://news.pedaily.cn/202612/573034.shtml", "source": "投资界 Pedaily"}, {"project_id": "proj-6ec94e56", "project_name": "汉阳科技", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "中国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "新一轮", "amount_raw": "近2亿元", "investors": ["孚腾资本", "元禾璞华", "张科垚坤", "谷雨嘉禾"], "summary": "消费级扫雪机器人，模块化架构覆盖家庭到商用扫雪", "evidence_url": "https://news.pedaily.cn/202612/573040.shtml", "source": "投资界 Pedaily"}, {"project_id": "trame-labs-17920c03", "project_name": "Trame Labs", "domain": "AI 应用", "sub_sector": "垂直行业应用", "market": "海外其他", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "未披露", "amount_raw": "$4M", "investors": ["SISTAFUND", "Passion Capital", "Arāya Ventures"], "summary": "面向财务团队的AI基础设施产品，具体形态待公开", "evidence_url": "https://tech.eu/2026/12/09/trame-labs-vision-for-ai-driven-finance-teams-attracts-4m-in-funding/", "source": "Tech.eu"}, {"project_id": "reflection-robotics-1a2f8cd1", "project_name": "Reflection Robotics", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "种子轮", "amount_raw": "1200万美元", "investors": ["Cota Capital", "Fusion Fund"], "summary": "训练可快速示教精密任务的机器人基础模型RM-1，兼容存量工厂机械臂。", "evidence_url": "https://techcrunch.com/2026/12/09/reflection-robotics-new-model-aims-to-one-shot-electronics-manufacturing/", "source": "TechCrunch AI"}, {"project_id": "overland-ai-95cb1341", "project_name": "Overland AI", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "股权+风险债权混合", "amount_raw": "$360M（$300M股权+$60M债权）", "investors": ["Benchmark", "NEA", "Sands Capital", "TriplePoint Capital", "Erebor Bank"], "summary": "为美军研发IBEX自主运输车及Spark存量车自主化模块", "evidence_url": "https://siliconangle.com/2026/12/08/overland-ai-raises-360m-to-develop-autonomous-military-vehicles/", "source": "SiliconANGLE"}, {"project_id": "burro-c6ba45f1", "project_name": "Burro", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-08", "round": "Series C", "amount_raw": "$30M（累计$63M）", "investors": ["Capri Ventures", "Catalyst Investors", "Capagro", "Voyager Capital", "AT&T Ventures"], "summary": "面向农场、葡萄园与工地的卡车形态户外自主作业机器人，主打重载运输与喷洒。", "evidence_url": "https://siliconangle.com/2026/12/08/agricultural-and-industrial-robotics-firm-burro-bags-30m-in-funding/", "source": "SiliconANGLE"}, {"project_id": "bites-44a8b851", "project_name": "Bites", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-08", "round": "Seed", "amount_raw": "$6M", "investors": ["Google Ventures"], "summary": "AI原生餐饮点单平台，直连消费者与餐厅，绕开外卖平台抽成", "evidence_url": "https://techcrunch.com/2026/12/08/grubhub-co-founders-ai-native-food-ordering-startup-bites-raises-6-million/", "source": "TechCrunch AI"}, {"project_id": "contextpath-2619de52", "project_name": "ContextPath", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "海外其他", "entity_type": "创业团队", "signal_date": "2026-12-08", "round": "Seed", "amount_raw": "$6.5M", "investors": [], "summary": "企业AI软件，评估任务自动化并同步更新AI工具", "evidence_url": "https://news.crunchbase.com/ai/contextpath-enterprise-ai-sabir-alizada-majdi-haouech-meta/", "source": "Crunchbase News"}, {"project_id": "fly-media-1a4f888c", "project_name": "Fly Media", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "海外其他", "entity_type": "创业团队", "signal_date": "2026-12-03", "round": "未披露", "amount_raw": "$10M", "investors": [], "summary": "AI虚拟网红角色与动画剧集内容公司，拓展美国市场", "evidence_url": "https://news.crunchbase.com/media-entertainment/fly-media-brazil-malu-sinistra-ai-youtube-influencers/", "source": "Crunchbase News"}, {"project_id": "realsense-57372c6e", "project_name": "RealSense", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-02", "round": "并购", "amount_raw": "约5亿美元现金", "investors": ["Cognex"], "summary": "机器人3D深度相机厂商，自英特尔分拆17个月后被工业视觉巨头收购。", "evidence_url": "https://www.therobotreport.com/realsense-left-one-big-company-why-is-it-joining-another/", "source": "The Robot Report"}, {"project_id": "rhosie-rhem-labs-9f59b4d4", "project_name": "Rhosie（Rhem Labs）", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-11-30", "round": "YC孵化（Beta阶段）", "amount_raw": "未披露", "investors": ["Y Combinator"], "summary": "全自主家庭护理机器人，定位替代高价人工护工", "evidence_url": "https://www.ycombinator.com/launches/Xi2-meet-rhosie-the-fully-autonomous-care-robot", "source": "YC Launches"}, {"project_id": "orchard-ai-134471ec", "project_name": "Orchard AI", "domain": "AI 应用", "sub_sector": "垂直行业应用", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-11-23", "round": "并购（被John Deere收购）", "amount_raw": "未披露", "investors": ["John Deere"], "summary": "车载AI相机逐树采集作物数据，配FruitScope农业管理平台", "evidence_url": "https://www.therobotreport.com/how-does-orchard-ai-fit-into-john-deeres-technology-portfolio/", "source": "The Robot Report"}, {"project_id": "resin-technologies-e456838a", "project_name": "Resin Technologies", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-11-19", "round": "YC孵化", "amount_raw": "未披露", "investors": ["Y Combinator", "Anthropic与YC系天使投资人"], "summary": "AI辅助PCB设计与打样服务，覆盖机器人、可穿戴等硬件团队", "evidence_url": "https://www.ycombinator.com/launches/Xkb-resin-technologies-ai-enabled-electronics-firm", "source": "YC Launches"}]}, "sources": [{"source": "TechCrunch AI", "kind": "rss_paged", "group": "global_news", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 60, "last_error": "", "min_date": "2026-12-02", "max_date": "2026-12-09", "total_raw": 60, "pending": 36, "kept": 10, "dropped": 14, "drop_after_read": 0, "enriched_projects": 3}, {"source": "SiliconANGLE", "kind": "rss_paged", "group": "global_news", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 90, "last_error": "", "min_date": "2026-12-03", "max_date": "2026-12-09", "total_raw": 90, "pending": 61, "kept": 13, "dropped": 16, "drop_after_read": 0, "enriched_projects": 3}, {"source": "Tech.eu", "kind": "rss_paged", "group": "global_funding", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 20, "last_error": "", "min_date": "2026-12-07", "max_date": "2026-12-09", "total_raw": 24, "pending": 1, "kept": 10, "dropped": 13, "drop_after_read": 0, "enriched_projects": 2}, {"source": "Crunchbase News", "kind": "rss_paged", "group": "global_funding", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 30, "last_error": "", "min_date": "2026-11-17", "max_date": "2026-12-09", "total_raw": 30, "pending": 6, "kept": 4, "dropped": 20, "drop_after_read": 0, "enriched_projects": 2}, {"source": "Product Hunt", "kind": "atom", "group": "launch", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 50, "last_error": "", "min_date": "2026-10-30", "max_date": "2026-12-08", "total_raw": 52, "pending": 24, "kept": 19, "dropped": 9, "drop_after_read": 0, "enriched_projects": 2}, {"source": "YC Launches", "kind": "yc_json_paged", "group": "launch", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 60, "last_error": "", "min_date": "2026-11-16", "max_date": "2026-12-08", "total_raw": 60, "pending": 33, "kept": 24, "dropped": 3, "drop_after_read": 0, "enriched_projects": 3}, {"source": "Show HN", "kind": "hn_json_paged", "group": "launch", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 150, "last_error": "", "min_date": "2026-11-16", "max_date": "2026-12-09", "total_raw": 190, "pending": 127, "kept": 18, "dropped": 45, "drop_after_read": 0, "enriched_projects": 3}, {"source": "Hackster.io", "kind": "atom", "group": "hardware", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 25, "last_error": "", "min_date": "2026-11-30", "max_date": "2026-12-09", "total_raw": 25, "pending": 2, "kept": 3, "dropped": 20, "drop_after_read": 0, "enriched_projects": 2}, {"source": "The Robot Report", "kind": "rss_paged", "group": "hardware", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 45, "last_error": "", "min_date": "2026-11-12", "max_date": "2026-12-09", "total_raw": 45, "pending": 12, "kept": 14, "dropped": 19, "drop_after_read": 0, "enriched_projects": 3}, {"source": "投资界 Pedaily", "kind": "pedaily_paged", "group": "cn_vc", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 60, "last_error": "", "min_date": "2026-12-08", "max_date": "2026-12-09", "total_raw": 60, "pending": 34, "kept": 4, "dropped": 22, "drop_after_read": 0, "enriched_projects": 2}, {"source": "极客公园 GeekPark", "kind": "rss", "group": "cn_tech", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 30, "last_error": "", "min_date": "2026-12-01", "max_date": "2026-12-09", "total_raw": 31, "pending": 13, "kept": 3, "dropped": 15, "drop_after_read": 0, "enriched_projects": 2}, {"source": "量子位 QbitAI", "kind": "rss_paged", "group": "cn_tech", "last_status": "成功", "last_time": "2026-12-09T14:10:01+00:00", "last_found": 30, "last_error": "", "min_date": "2026-12-05", "max_date": "2026-12-09", "total_raw": 30, "pending": 8, "kept": 5, "dropped": 17, "drop_after_read": 0, "enriched_projects": 1}], "llm_summary": [{"stage": "enrich", "model": "kimi-for-coding", "calls": 74, "items": 74, "input_tokens": 82537, "output_tokens": 47607, "duration_ms": 1045173}, {"stage": "screen", "model": "kimi-for-coding", "calls": 33, "items": 355, "input_tokens": 43408, "output_tokens": 69536, "duration_ms": 1739634}]}</script>
+<div id="company-drawer" class="drawer-backdrop" hidden>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <div>
+        <div id="drawer-pills" class="pills"></div>
+        <h2 id="drawer-title"></h2>
+        <div id="drawer-aliases" class="aliases"></div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button id="drawer-watch" class="btn-xs">关注</button>
+        <button id="drawer-close" class="btn-xs" aria-label="关闭档案">关闭</button>
+      </div>
+    </div>
+    <div id="drawer-links" class="meta"></div>
+    <div class="drawer-section">
+      <h3>产品概览</h3>
+      <p id="drawer-oneliner" class="one-liner"></p>
+      <p id="drawer-lead" class="lead"></p>
+      <div id="drawer-openq" class="open-q" hidden></div>
+    </div>
+    <div id="drawer-fb-box" class="drawer-fb" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px">
+          <button id="drawer-follow" class="btn-xs">值得跟进</button>
+          <button id="drawer-noise" class="btn-xs">标为噪音</button>
+        </div>
+        <button id="drawer-issue" class="btn-xs is-issue">卡片待改</button>
+      </div>
+      <input id="drawer-note" type="text" placeholder="记录研究备注或卡片修改意见（自动保存）">
+    </div>
+    <div class="drawer-section">
+      <h3>重要历史动态</h3>
+      <ol id="drawer-timeline" class="timeline"></ol>
+    </div>
+  </aside>
+</div>
+
+<div id="add-modal" class="drawer-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <strong>收录文章或微信链接</strong>
+      <button id="add-close" class="btn-xs">取消</button>
+    </div>
+    <p class="meta" style="margin:0 0 10px">粘贴微信公众号文章或科技媒体链接，系统将抓取正文、按基线写卡并自动归并进项目库。</p>
+    <input id="add-url-input" type="url" placeholder="https://mp.weixin.qq.com/s/..." style="width:100%;margin-bottom:8px">
+    <input id="add-src-input" type="text" value="手动收录" placeholder="信源备注（如：阿尔法公社）" style="width:100%;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span id="add-status" class="meta"></span>
+      <button id="add-submit" aria-pressed="true">抓取并入库</button>
+    </div>
+  </div>
+</div>
+
+<script id="atlas-data" type="application/json">{"mode": "public", "generated_at": "2026-12-09T15:19:04+00:00", "reference_date": "2026-12-09", "projects": [{"id": "qwen4-35b-phone-npu-engi-e346bc42", "name": "Qwen4-35B Phone NPU Engine", "aliases": ["bare-metal Hexagon LLM engine", "redp314 LLM engine"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "海外其他", "one_liner": "给端侧开发者：单芯片裸机C引擎跑35B大模型", "entity_type": "个人开源", "signal_type": "开源硬件与社区", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Show HN"], "lead": "核心设计是纯C手写、只服务单一模型与芯片的裸机引擎：整个混合专家层熔合进NPU的8MB片上内存，20B Engram表11.5GB直接从闪存流式读取、不进内存。具体场景：作者在12GB的Galaxy Z Fold 8上以6GB占用运行Qwen4-35B-A3B，读约520、写约22词元每秒。", "open_question": "是否有可复现代码仓库与第三方基准，验证22词元每秒写速的稳定性？", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.ycombinator.com/item?id=50820622", "source": "Show HN", "signal_date": "2026-12-09", "signal_type": "开源硬件与社区", "summary": "开发者在Show HN展示自研C引擎，在Galaxy Z Fold 8 NPU上以6GB内存运行Qwen4-35B，读520写22词元每秒。", "evidence_url": "https://twitter.com/redp314/status/2130027338125721705", "evidence_label": "Show HN自研引擎展示", "funding": null}], "feedback": null}, {"id": "overland-ai-95cb1341", "name": "Overland AI", "aliases": ["Overland AI Inc."], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "为美军提供自主军用运输车队的初创公司", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "前沿硬件"], "source_count": 1, "sources": ["SiliconANGLE"], "lead": "核心设计是基于现役MRZR军车平台打造IBEX无人运输车，可直接复用现有供应链与备件体系；另售Spark模块，可为存量军车加装激光雷达等自主能力。场景：IBEX可运载2000磅货物、时速35英里，并支持JP-8等军用燃料以简化前线补给。", "open_question": "IBEX与Spark在实战或军事演练中的可靠性验证数据尚缺。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://siliconangle.com/2026/12/08/overland-ai-raises-360m-to-develop-autonomous-military-vehicles/", "source": "SiliconANGLE", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "Overland AI获3.6亿美元融资，含Benchmark领投的3亿美元股权及6000万美元债权。", "evidence_url": "https://siliconangle.com/2026/12/08/overland-ai-raises-360m-to-develop-autonomous-military-vehicles/", "evidence_label": "获3.6亿美元融资", "funding": {"amount_raw": "$360M（$300M股权+$60M债权）", "investors": ["Benchmark", "NEA", "Sands Capital", "TriplePoint Capital", "Erebor Bank"], "round": "股权+风险债权混合", "summary": "为美军研发IBEX自主运输车及Spark存量车自主化模块"}}], "feedback": null}, {"id": "onbox-6221f4b1", "name": "Onbox", "aliases": [], "canonical_url": "https://www.onbox.ing/en", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "给AI原生创业团队用的客服Agent，从Claude Code一条命令部署", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Show HN"], "lead": "Onbox的核心设计是让客服Agent在AI编程工具内完成安装与配置，并自动从历史消息和接入工具中构建、维护自身的记忆与技能，同时内置护栏防止失控。具体场景：用户运行一条安装命令后，8分钟内Agent接管邮箱客服，自动识别用户报告的2.4.1版本崩溃缺陷并给出升级修复答复。", "open_question": "真实客户下解决率、转人工比例与护栏拦截效果均缺乏量化数据。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.ycombinator.com/item?id=50821990", "source": "Show HN", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "创始人在Show HN发布Onbox，可从Claude Code或Codex一键部署的客服Agent，支持多渠道自动应答与人工接管。", "evidence_url": "https://www.onbox.ing/en", "evidence_label": "Show HN产品发布", "funding": null}], "feedback": null}, {"id": "lensing-2a099a39", "name": "Lensing", "aliases": ["Lensing Inc."], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "给财务团队用的AI原生ERP，自动处理记账并保留人工审批权", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["SiliconANGLE"], "lead": "最有价值的设计是内嵌Agent运行时与Live Sandbox机制：AI代理可在生产数据上模拟操作但不改动真实账目，经自动测试和人工审批后才合并入账，类似代码分支流程。例如企业可在沙盒中模拟替代定价策略或财务预测，验证后再决定是否写入正式账簿。", "open_question": "Live Sandbox在真实财务审计与合规场景下的可靠性尚无客户验证", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://siliconangle.com/2026/12/09/lensing-brings-ai-agents-to-erp-with-a-sandboxed-approach-to-automation/", "source": "SiliconANGLE", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "Lensing发布AI原生ERP，含对话界面、自然语言仪表盘及7个财务自动化AI代理。", "evidence_url": "https://siliconangle.com/2026/12/09/lensing-brings-ai-agents-to-erp-with-a-sandboxed-approach-to-automation/", "evidence_label": "AI原生ERP产品发布", "funding": null}], "feedback": null}, {"id": "reflection-robotics-1a2f8cd1", "name": "Reflection Robotics", "aliases": [], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "给电子制造工厂用，演示一次即可教会机械臂完成精密装配", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "前沿硬件"], "source_count": 1, "sources": ["TechCrunch AI"], "lead": "基于Transformer的基础模型RM-1，号称数百万台存量工厂机械臂兼容，仅需简短演示即可学会分拣、拧紧等精细操作；视频展示多条机械臂协同，把Arduino电路板放入散热器外壳并拧入螺丝固定。", "open_question": "RM-1在真实产线的任务成功率与泛化能力尚待第三方验证。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://techcrunch.com/2026/12/09/reflection-robotics-new-model-aims-to-one-shot-electronics-manufacturing/", "source": "TechCrunch AI", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "Reflection Robotics发布首个基础模型RM-1，并完成1200万美元种子轮，由Cota Capital与Fusion Fund联合领投。", "evidence_url": "https://techcrunch.com/2026/12/09/reflection-robotics-new-model-aims-to-one-shot-electronics-manufacturing/", "evidence_label": "one-shot electronics manufacturing", "funding": {"amount_raw": "1200万美元", "investors": ["Cota Capital", "Fusion Fund"], "round": "种子轮", "summary": "训练可快速示教精密任务的机器人基础模型RM-1，兼容存量工厂机械臂。"}}], "feedback": null}, {"id": "trame-labs-17920c03", "name": "Trame Labs", "aliases": ["Trame"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "垂直行业应用", "market": "海外其他", "one_liner": "给财务团队用AI自动化财务后台工作", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["Tech.eu"], "lead": "为财务团队构建AI驱动的基础设施，瞄准账务、对账等后台流程的自动化；目前仅披露融资用途与方向，具体产品形态、目标客户与落地案例尚待公开。", "open_question": "AI基础设施具体覆盖哪些财务流程？有无首批客户验证？", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://tech.eu/2026/12/09/trame-labs-vision-for-ai-driven-finance-teams-attracts-4m-in-funding/", "source": "Tech.eu", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "Trame Labs获400万美元融资，SISTAFUND领投，Passion Capital与Arāya Ventures跟投。", "evidence_url": "https://tech.eu/2026/12/09/trame-labs-vision-for-ai-driven-finance-teams-attracts-4m-in-funding/", "evidence_label": "AI基础设施赋能财务团队", "funding": {"amount_raw": "$4M", "investors": ["SISTAFUND", "Passion Capital", "Arāya Ventures"], "round": "未披露", "summary": "面向财务团队的AI基础设施产品，具体形态待公开"}}], "feedback": null}, {"id": "proj-6ec94e56", "name": "汉阳科技", "aliases": ["深圳汉阳科技", "Yarbo"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "中国", "one_liner": "给北美等高降雪地区家庭与物业，自动扫雪并四季可用", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "前沿硬件"], "source_count": 1, "sources": ["投资界 Pedaily"], "lead": "汉阳科技以“1+N”模块化架构为核心，先打穿高难度的重载扫雪主机底座，再换装模组兼容割草、吹叶，让一台机器全年不闲置。该模式已在Yarbo Y系列完成市场验证，今年新推的紧凑型M系列在Kickstarter众筹超360万美金，切入中小家庭入门市场。", "open_question": "商用重型扫雪机型尚未量产，商用场景可靠性与订单验证待确认。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.pedaily.cn/202612/573040.shtml", "source": "投资界 Pedaily", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "汉阳科技完成近2亿元新一轮融资，由孚腾资本、元禾璞华等投资，用于扫雪模组迭代与产能扩建。", "evidence_url": "https://news.pedaily.cn/202612/573040.shtml", "evidence_label": "近2亿元融资", "funding": {"amount_raw": "近2亿元", "investors": ["孚腾资本", "元禾璞华", "张科垚坤", "谷雨嘉禾"], "round": "新一轮", "summary": "消费级扫雪机器人，模块化架构覆盖家庭到商用扫雪"}}], "feedback": null}, {"id": "oppo-ai-d3b33749", "name": "OPPO AI 心力球", "aliases": ["心力球", "OPPO Personal AI 硬件"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "中国", "one_liner": "给个人用户的随身智能体，持续记录跟进日常事务与成长", "entity_type": "大厂新品", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["极客公园 GeekPark"], "lead": "心力球是 OPPO 推出的 9.8 克可穿戴个人智能体，主打最长 24 小时连续感知记录，而非单纯录音。典型场景：线下沟通与临时想法散落在各时段，心力球持续采集上下文，帮用户跟进事务并复盘经历。", "open_question": "连续记录下的留存率与用户愿付费的服务形态尚无公开验证数据", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "http://www.geekpark.net/news/375094", "source": "极客公园 GeekPark", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "OPPO AI 新硬件实验室负责人在极客公园 IF 2027 分享心力球产品及个人智能体十大判断", "evidence_url": "http://www.geekpark.net/news/375094", "evidence_label": "9.8克24小时记录", "funding": null}], "feedback": null}, {"id": "proj-9c235769", "name": "媲美科技", "aliases": ["深圳媲美科技", "Lychee AI"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "中国", "one_liner": "为内容生产者和硬件厂商提供端侧语音模型，低成本实现自然语音交互", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["投资界 Pedaily"], "lead": "最有价值的设计是以大模型生成语音作示范，把精准情感控制迁移到2000万至5000万参数的小模型，压到端侧硬件可承受的成本。如泡茶机厂商导入茶叶知识实现离线对话，遇到复杂问题再联网调用更强的大模型。", "open_question": "断网场景下小模型的交互稳定性与端侧芯片实测效果待验证", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.pedaily.cn/202612/573034.shtml", "source": "投资界 Pedaily", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "媲美科技完成数千万元天使+轮融资，沐曦股份与孚腾资本领投，聚焦端侧语音交互。", "evidence_url": "https://news.pedaily.cn/202612/573034.shtml", "evidence_label": "天使+轮融资领投", "funding": {"amount_raw": "数千万元", "investors": ["沐曦股份", "孚腾资本"], "round": "天使+轮", "summary": "端侧语音基础模型公司，布局配音、多语种合成与实时交互三款模型"}}], "feedback": null}, {"id": "ai-f1d072f6", "name": "即梦 AI", "aliases": ["Jimeng AI", "Dreamina"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "中国", "one_liner": "给影像创作者的AI视频全流程创作工具，从单次生成走向完整作品交付", "entity_type": "大厂新品", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["极客公园 GeekPark"], "lead": "在 Seedance 2.0/2.5 模型之上构建场景化工具层，覆盖剧本、角色场景管理、分镜与后期。具体场景：不足5人的团队用即梦一两个月完成一部8-12集轻剧集，并发行至抖音、红果及中长视频平台获得收益。", "open_question": "生成可控性与反复修改的算力成本能否支撑长剧集持续商业化交付", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "http://www.geekpark.net/news/375098", "source": "极客公园 GeekPark", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "即梦AI接入Seedance 2.0/2.5，推出3D导演台、短剧工作室、营销工作室，延伸至完整创作流程", "evidence_url": "http://www.geekpark.net/news/375098", "evidence_label": "即梦AI对谈实录", "funding": null}], "feedback": null}, {"id": "litematte-5d5ab583", "name": "LiteMatte", "aliases": [], "canonical_url": "https://github.com/discipulab/LiteMatte", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "美国", "one_liner": "给视频通话用户轻量实时抠像，低性能设备也能换背景", "entity_type": "个人开源", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Show HN"], "lead": "LiteMatte 是一个逆向自研的轻量级实时背景移除模型，主打在弱算力设备上跑出人像分割，质量与性能优于多数同类轻量方案。典型场景：低配笔记本用户开视频会议时无需绿幕即可实时替换杂乱背景。", "open_question": "在主流视频会议软件上的实际抠像质量与帧率实测数据待验证", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.ycombinator.com/item?id=50820494", "source": "Show HN", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "开发者在 HN 发布开源模型 LiteMatte，面向视频通话的轻量实时背景移除与人像分割。", "evidence_url": "https://github.com/discipulab/LiteMatte", "evidence_label": "Show HN 开源发布", "funding": null}], "feedback": null}, {"id": "amazon-bee-eclipse-7a936895", "name": "Amazon Bee Eclipse", "aliases": ["Bee Eclipse"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "美国", "one_liner": "给随身AI用户，后台听对话并生成个人洞察", "entity_type": "大厂新品", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["TechCrunch AI"], "lead": "核心设计是信用卡大小的常开录音设备，磁吸在手机背面，通过环境听音生成个人洞察。记者随身携带四天后，设备将其与心理治疗师的私人对话整理成名为Grow的行为分析条目。", "open_question": "常开录音的合规边界与用户留存是否经得起监管审查", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://techcrunch.com/2026/12/09/nobody-likes-my-pretty-pink-surveillance-device/", "source": "TechCrunch AI", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "亚马逊发布Bee Eclipse随身AI设备，评测者指出其隐私争议", "evidence_url": "https://techcrunch.com/2026/12/09/nobody-likes-my-pretty-pink-surveillance-device/", "evidence_label": "随身环境AI录音设备", "funding": null}], "feedback": null}, {"id": "gojiberry-3295c503", "name": "Gojiberry", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "海外其他", "one_liner": "帮中小企业B2B销售团队自动完成潜客研究、外联与跟进", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["SiliconANGLE"], "lead": "Gojiberry 的 AI 销售代理会先学习客户业务与目标市场，再基于网站访问、招聘动态、人事变动、公司扩张等实时购买信号锁定潜在买家，并自动完成邮件与社交渠道的个性化触达和跟进。它还根据响应与互动高峰数据持续优化触达对象和时机，并推荐新的销售策略与未开发市场。", "open_question": "规模化获客成本与ARR留存能否支撑美国市场扩张？", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://siliconangle.com/2026/12/09/ai-sales-agent-startup-gojiberry-raises-4m-after-hitting-5m-in-recurring-revenue/", "source": "SiliconANGLE", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "法国AI销售代理初创Gojiberry获400万美元融资，首年即达500万美元ARR", "evidence_url": "https://siliconangle.com/2026/12/09/ai-sales-agent-startup-gojiberry-raises-4m-after-hitting-5m-in-recurring-revenue/", "evidence_label": "首年达500万美元ARR", "funding": {"amount_raw": "$4M", "investors": [], "round": "未披露", "summary": "面向中小企业B2B销售团队的AI销售代理平台，自动化潜客研究、外联与跟进"}}], "feedback": null}, {"id": "proj-38b8913a", "name": "安澜动力", "aliases": ["安澜动力科技（深圳）有限公司"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "中国", "one_liner": "给水上运动爱好者与俱乐部提供低维护电动智能摩托艇", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "前沿硬件"], "source_count": 1, "sources": ["投资界 Pedaily"], "lead": "核心设计是自研动力与控制体系，决定动力输出与复杂工况可靠性，整机支持智能网联、影像记录与避碰提醒。场景：用户水上拍摄素材可快速剪辑回传手机，数十台Beta样机将投入多水域多气候实测。", "open_question": "Beta样机多水域实测的可靠性与船体量产工艺能否如期收敛达标", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://news.pedaily.cn/202612/573022.shtml", "source": "投资界 Pedaily", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "安澜动力完成数千万元Pre-A轮融资，浙创投投资，资金用于Beta样机测试验证与小批量试产。", "evidence_url": "https://news.pedaily.cn/202612/573022.shtml", "evidence_label": "Pre-A轮融资", "funding": {"amount_raw": "数千万元", "investors": ["浙创投"], "round": "Pre-A轮", "summary": "电动摩托艇整机，自研动力控制体系，面向水上运动消费"}}], "feedback": null}, {"id": "encore-af580f7a", "name": "Encore", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "海外其他", "one_liner": "面向开发者团队的AI软件研发基建", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["Tech.eu"], "lead": "原文仅披露Encore定位为软件开发基础设施公司，方向是AI驱动软件开发，但未给出产品形态、差异化机制与可核验落地场景。能确认的只是DIG Ventures领投、既有股东跟投600万欧元，用于继续推进该方向。", "open_question": "缺具体产品形态、客户场景与收入验证", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://tech.eu/2026/12/09/dig-ventures-backs-encores-eur6m-round-to-advance-ai-driven-software-development/", "source": "Tech.eu", "signal_date": "2026-12-09", "signal_type": "融资动态", "summary": "Encore获DIG Ventures领投600万欧元，推进AI驱动软件开发基础设施。", "evidence_url": "https://tech.eu/2026/12/09/dig-ventures-backs-encores-eur6m-round-to-advance-ai-driven-software-development/", "evidence_label": "DIG领投600万欧元", "funding": {"amount_raw": "€6M（600万欧元）", "investors": ["DIG Ventures", "既有投资者"], "round": "未披露", "summary": "AI驱动软件开发基础设施公司"}}], "feedback": null}, {"id": "apple-homeview-j595-907cc188", "name": "Apple HomeView 机械臂版（代号 J595）", "aliases": ["苹果台灯机器人", "HomeView with robotic arm", "J595"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "美国", "one_liner": "给家庭用户的AI助手，用机械臂让屏幕主动转向交流者", "entity_type": "大厂新品", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["爱范儿 ifanr"], "lead": "最有价值的设计是细长机械臂驱动的约9英寸屏：可上下左右移动、底座360度旋转，主动转向正在说话的家人。FaceTime通话时，机械臂自动调整角度，让对端看到房间环境。", "open_question": "Siri AI模型未定，能否支撑主动交互的家庭助手体验待验证。", "first_seen": "2026-12-09", "updated_at": "2026-12-09", "signals": [{"raw_url": "https://www.ifanr.com/1699948?utm_source=rss&utm_medium=rss&utm_campaign", "source": "爱范儿 ifanr", "signal_date": "2026-12-09", "signal_type": "产品发布", "summary": "彭博社爆料苹果正研发带机械臂的高阶版HomeView，拟2027年底前推出，或于WWDC提前展示。", "evidence_url": "https://www.ifanr.com/1699948?utm_source=rss&utm_medium=rss&utm_campaign", "evidence_label": "彭博社Gurman爆料", "funding": null}], "feedback": null}, {"id": "meta-muse-charm-ea83b7e8", "name": "Meta Muse Charm", "aliases": ["Muse Charm"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "美国", "one_liner": "给想随时用AI助手的人：挂饰形态，免掏手机对话办事", "entity_type": "大厂新品", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Hackster.io"], "lead": "最有价值的设计是把AI助手做成随身挂饰：小屏里住着一位电子宠物角色，但它反过来照顾你、替你处理日常事务。场景是通勤路上不必掏出手机，抬手即可与挂件中的角色对话完成任务。", "open_question": "与手机AI助手相比，299美元挂饰的用户留存价值待验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.hackster.io/news/meta-s-299-muse-charm-is-a-tamagotchi-for-the-ai-era-b1dead0f17d3", "source": "Hackster.io", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "Meta发布售价299美元的AI伴侣挂饰Muse Charm，屏幕宠物角色为用户提供随身AI交互。", "evidence_url": "https://www.hackster.io/news/meta-s-299-muse-charm-is-a-tamagotchi-for-the-ai-era-b1dead0f17d3", "evidence_label": "Tamagotchi for the AI era", "funding": null}], "feedback": null}, {"id": "contextpath-2619de52", "name": "ContextPath", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "海外其他", "one_liner": "帮企业判断哪些任务可自动化并让AI工具跟上业务变化", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["Crunchbase News"], "lead": "其核心设计是持续跟踪企业内部流程与工具变化，评估任务是否适合自动化，并驱动现有AI工具随业务变更同步更新。场景中，当团队工作流程调整后，软件可重新评估各任务的自动化优先级，避免AI按旧流程执行。", "open_question": "缺企业客户落地证据：已有多少付费客户及自动化决策效果数据？", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://news.crunchbase.com/ai/contextpath-enterprise-ai-sabir-alizada-majdi-haouech-meta/", "source": "Crunchbase News", "signal_date": "2026-12-08", "signal_type": "融资动态", "summary": "伦敦ContextPath获650万美元首轮外部融资，创始人为前Meta工程师。", "evidence_url": "https://news.crunchbase.com/ai/contextpath-enterprise-ai-sabir-alizada-majdi-haouech-meta/", "evidence_label": "Crunchbase独家报道", "funding": {"amount_raw": "$6.5M", "investors": [], "round": "Seed", "summary": "企业AI软件，评估任务自动化并同步更新AI工具"}}], "feedback": null}, {"id": "lumen-ef3b7f36", "name": ".lumen", "aliases": ["dotlumen"], "canonical_url": "https://dotlumen.com", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "海外其他", "one_liner": "为视障人士提供智能眼镜，实时感知导航避障", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Tech.eu"], "lead": "其价值在于把为视障人士设计的空间感知智能眼镜做成轻量头戴形态，用摄像头与算法替代导盲犬完成障碍物识别与路径提示。创始人Cornel Amariei在采访中表示，同一套感知技术正被拓展至机器人等实体智能场景，开辟第二条商业化路径。", "open_question": "眼镜感知技术迁移至机器人场景的量产成本与订单验证仍缺失。", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://tech.eu/2026/12/08/how-lumen-turned-an-assistive-technology-challenge-into-a-physical-ai-opportunity/", "source": "Tech.eu", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "Tech.eu专访.lumen创始人，披露其视障辅助智能眼镜向实体智能/机器人领域拓展的产品方向。", "evidence_url": "https://tech.eu/2026/12/08/how-lumen-turned-an-assistive-technology-challenge-into-a-physical-ai-opportunity/", "evidence_label": "Tech.eu创始人专访", "funding": null}], "feedback": null}, {"id": "bites-44a8b851", "name": "Bites", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "美国", "one_liner": "帮食客绕过外卖平台直连餐厅点餐省钱", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["TechCrunch AI"], "lead": "Bites 的核心机制是让消费者通过自有应用及 ChatGPT 等 AI 助手直连餐厅下单，绕开 DoorDash 等平台抽成。创始人调研约200家餐厅后发现平台最高抽成30%逼餐厅涨价，一份17美元沙拉常被加价到23美元，Bites 借此把差价让利给用户和商家。", "open_question": "直连模式下配送履约如何组织、餐厅实际到手成本能否下降待验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://techcrunch.com/2026/12/08/grubhub-co-founders-ai-native-food-ordering-startup-bites-raises-6-million/", "source": "TechCrunch AI", "signal_date": "2026-12-08", "signal_type": "融资动态", "summary": "AI原生点餐平台Bites获Google Ventures领投600万美元种子轮，用于全美扩张。", "evidence_url": "https://techcrunch.com/2026/12/08/grubhub-co-founders-ai-native-food-ordering-startup-bites-raises-6-million/", "evidence_label": "GV领投种子轮", "funding": {"amount_raw": "$6M", "investors": ["Google Ventures"], "round": "Seed", "summary": "AI原生餐饮点单平台，直连消费者与餐厅，绕开外卖平台抽成"}}], "feedback": null}, {"id": "aircaps-ai-live-1-888c8f9a", "name": "AirCaps AI Live-1", "aliases": ["AirCaps AI"], "canonical_url": "https://aircaps.ai", "domain": "AI 应用", "sub_sector": "Agent安全与配套", "market": "美国", "one_liner": "给语音Agent开发者用的流式语音识别API，解决打断、噪音与混语难题", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": true, "featured_reasons": ["YC 孵化"], "source_count": 1, "sources": ["YC Launches"], "lead": "Live-1基于语义与语调判断用户是否说完话，而非固定静音时长，并在说话结束后9毫秒返回最终文本。具体场景：通话者在汽车里念卡号时中途停顿，模型不会误切断，同时屏蔽背景电视声，只转写与Agent对话的人。", "open_question": "第三方基准第一的实际延迟与准确率能否在客户真实通话环境中复现？", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.ycombinator.com/launches/ZNe-aircaps-ai-live-1-world-s-fastest-and-most-accurate-speech-to-text-for-voice-agents", "source": "YC Launches", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "YC F25团队AirCaps AI发布语音Agent专用流式语音识别模型Live-1，按0.2美元/小时计费。", "evidence_url": "https://www.ycombinator.com/launches/ZNe-aircaps-ai-live-1-world-s-fastest-and-most-accurate-speech-to-text-for-voice-agents", "evidence_label": "YC Launches产品发布帖", "funding": null}], "feedback": null}, {"id": "oak-4-lite-dec06d2d", "name": "OAK 4 Lite", "aliases": ["Luxonis OAK 4 Lite"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "美国", "one_liner": "给机器人与边缘视觉开发者用的超小型端侧深度感知智能相机", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Hackster.io"], "lead": "OAK 4 Lite 将三颗图像传感器与单板计算机集成于一体，可在相机本地运行 AI 推理和立体深度计算，无需外接主机；针对弱光或低纹理场景还可选配 ToF 传感器补全深度信息。", "open_question": "相比上一代OAK，端侧深度精度与功耗表现提升幅度待实测验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.hackster.io/news/luxonis-shrinks-the-oak-4-depth-sensing-smart-camera-meet-the-teeny-tiny-oak-4-lite-88810f949c27", "source": "Hackster.io", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "Luxonis 发布 RVC4 系列新品 OAK 4 Lite 超小型一体式深度感知智能相机。", "evidence_url": "https://www.hackster.io/news/luxonis-shrinks-the-oak-4-depth-sensing-smart-camera-meet-the-teeny-tiny-oak-4-lite-88810f949c27", "evidence_label": "OAK 4 Lite 新品发布", "funding": null}], "feedback": null}, {"id": "burro-c6ba45f1", "name": "Burro", "aliases": ["Burro Inc."], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "给农场和工地班组用的户外自主运输机器人", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "前沿硬件"], "source_count": 1, "sources": ["SiliconANGLE"], "lead": "与人形路线相反，Burro 采用极简耐用的卡车形态全自主机器人：旗舰机型 Burro Grande 44 搭载 44 马力动力，可在葡萄园、苗圃与工地无人跟随人力班组，承担拖车运输、重物搬运与作物喷洒等重体力作业。", "open_question": "规模化连续作业下的单机经济性与故障率仍待验证。", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://siliconangle.com/2026/12/08/agricultural-and-industrial-robotics-firm-burro-bags-30m-in-funding/", "source": "SiliconANGLE", "signal_date": "2026-12-08", "signal_type": "融资动态", "summary": "费城管业机器人公司Burro获3000万美元C轮融资，累计融资6300万美元。", "evidence_url": "https://siliconangle.com/2026/12/08/agricultural-and-industrial-robotics-firm-burro-bags-30m-in-funding/", "evidence_label": "SiliconANGLE融资报道", "funding": {"amount_raw": "$30M（累计$63M）", "investors": ["Capri Ventures", "Catalyst Investors", "Capagro", "Voyager Capital", "AT&T Ventures"], "round": "Series C", "summary": "面向农场、葡萄园与工地的卡车形态户外自主作业机器人，主打重载运输与喷洒。"}}], "feedback": null}, {"id": "happywan-ec9b5f67", "name": "千问创作 HappyWan", "aliases": ["HappyWan", "千问创作"], "canonical_url": "https://create.qianwen.com/", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "中国", "one_liner": "给短视频创作者用，一次生成45秒高质量AI视频", "entity_type": "大厂新品", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["量子位 QbitAI"], "lead": "HappyWan为阿里新一代视频生成模型，可一次性生成45秒视频，并支持按时间戳精准修改人物、物品、台词与语言。例如创作者上传线稿与故事板作参考，模型将其转化为连贯成片，省去逐段重拍的麻烦。", "open_question": "真实用户成片的画质与编辑稳定性是否达到可商用水平？", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.qbitai.com/2026/12/516091.html", "source": "量子位 QbitAI", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "千问创作首发上线阿里视频生成模型HappyWan，首次生成限时免费，已在PC端与APP开放。", "evidence_url": "https://www.qbitai.com/2026/12/516091.html", "evidence_label": "千问创作首发上线", "funding": null}], "feedback": null}, {"id": "nothing-ai-c65e45b2", "name": "Nothing AI 笔记耳机", "aliases": ["Nothing Note-Taking Earbuds", "Nothing"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "穿戴与随身硬件", "market": "海外其他", "one_liner": "给会议密集人群的随身录音转写笔记耳机", "entity_type": "大厂新品", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["TechCrunch AI"], "lead": "Nothing 把笔记录音功能做进 199 美元的 TWS 耳机，沿用用户已习惯随身携带的耳机形态，免去为记笔记额外佩戴或充电新硬件。场景：用户开会时直接佩戴耳机，即可录制并转写面对面会议内容，生成会议纪要。", "open_question": "实际会议转写准确率与多说话人识别效果待验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://techcrunch.com/2026/12/08/nothings-199-notetaking-earbuds-are-the-companys-first-bet-at-ai-productivity/", "source": "TechCrunch AI", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "Nothing 发布 199 美元 AI 笔记耳机，可录制转写会议，为其首款 AI 生产力硬件。", "evidence_url": "https://techcrunch.com/2026/12/08/nothings-199-notetaking-earbuds-are-the-companys-first-bet-at-ai-productivity/", "evidence_label": "199美元笔记耳机", "funding": null}], "feedback": null}, {"id": "canva-cora-acc6fa08", "name": "Canva Cora", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "海外其他", "one_liner": "给设计团队用，一次生成整套可继续编辑的项目稿", "entity_type": "大厂新品", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Product Hunt"], "lead": "材料仅确认其为可生成整套项目且结果可编辑的设计智能体，未披露输入方式、模板库与协作边界。当前可核实场景是：用户拿到整套初稿后仍需进入编辑器逐页改文案、换图与调排版。", "open_question": "能否验证生成质量、编辑自由度与团队协作权限？", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://www.producthunt.com/products/canva", "source": "Product Hunt", "signal_date": "2026-12-08", "signal_type": "产品发布", "summary": "2026-12-08 Product Hunt 收录 Canva Cora：可建整套项目且可编辑的设计智能体。", "evidence_url": "https://www.producthunt.com/products/canva", "evidence_label": "Canva Cora", "funding": null}], "feedback": null}, {"id": "concept-49376c9c", "name": "Concept", "aliases": ["Concept AI"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "帮企业把AI Agent像新员工一样培训上岗，真正融入日常工作", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["TechCrunch AI"], "lead": "Concept的核心产品是Agent Operator，不走即插即用路线，而是要求企业像带新员工一样完成入职培训：赋予使命、岗位职责、工具权限与首周目标。该Agent已在机器人数据公司Mecka等早期创业公司实际部署，替代人类员工执行任务。", "open_question": "Operator在客户处的任务完成质量与人工替代成本优势尚无量化验证", "first_seen": "2026-12-08", "updated_at": "2026-12-08", "signals": [{"raw_url": "https://techcrunch.com/2026/12/08/concept-raises-18m-to-teach-ai-agents-how-to-be-good-coworkers/", "source": "TechCrunch AI", "signal_date": "2026-12-08", "signal_type": "融资动态", "summary": "Concept结束隐身状态，获1800万美元种子轮融资，由Andreessen Horowitz领投。", "evidence_url": "https://techcrunch.com/2026/12/08/concept-raises-18m-to-teach-ai-agents-how-to-be-good-coworkers/", "evidence_label": "教AI Agent当好同事", "funding": {"amount_raw": "$18M", "investors": ["Andreessen Horowitz", "Abstract", "Definition", "Conviction", "Eric Glyman（个人）", "Karim Atiyeh（个人）"], "round": "种子轮", "summary": "应用型AI研究公司，产品为可替代人类员工的Agent Operator，强调企业入职式培训"}}], "feedback": null}, {"id": "proj-59d8bf0a", "name": "达显身手机器人", "aliases": ["Tsensei Robot", "达显身手", "Tsensei"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "中国", "one_liner": "为具身机器人厂商提供免磨损的真直驱灵巧手", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "前沿硬件"], "source_count": 1, "sources": ["投中网 ChinaVenture"], "lead": "核心设计是自研“原力直驱”架构，用原生直线磁驱砍掉齿轮、丝杠等全部中间传动部件，让动力直达指尖，规避磨损与回程间隙。首款产品Tsensei T1已小批量交付，海内外成交及储备客户超20家。", "open_question": "真直驱方案的热管理与寿命表现是否经客户长期实测验证？", "first_seen": "2026-12-05", "updated_at": "2026-12-05", "signals": [{"raw_url": "https://www.chinaventure.com.cn/news/80-20261205-394347.html", "source": "投中网 ChinaVenture", "signal_date": "2026-12-05", "signal_type": "融资动态", "summary": "灵巧手公司达显身手完成数亿元融资，顺为持续加注，中关村资本、慧目资本跟投。", "evidence_url": "https://www.chinaventure.com.cn/news/80-20261205-394347.html", "evidence_label": "首发｜朱啸虎连投两轮的灵巧手公司，又融资了", "funding": {"amount_raw": "数亿元人民币", "investors": ["顺为资本", "中关村资本", "慧目资本"], "round": "新一轮融资", "summary": "真直驱灵巧手，首款产品T1已小批量交付，客户超20家"}}], "feedback": null}, {"id": "mina-2-0-28a915e0", "name": "Mina 2.0", "aliases": ["Mina Meeting Assistant"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "给销售团队用的通话陪跑AI，帮销售全程实时做销售支持", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Product Hunt"], "lead": "材料仅披露其为销售垂直场景的AI陪跑Agent，能全程陪同销售通话并实时协作，具体产品形态与功能细节待公开。", "open_question": "缺少真实通话场景中实时陪跑的实际效果与客户验证证据", "first_seen": "2026-12-04", "updated_at": "2026-12-04", "signals": [{"raw_url": "https://www.producthunt.com/products/mina-meeting-assistant", "source": "Product Hunt", "signal_date": "2026-12-04", "signal_type": "产品发布", "summary": "Mina 2.0 于 Product Hunt 发布，定位与销售一起完成全程通话的AI销售协作助手", "evidence_url": "https://www.producthunt.com/products/mina-meeting-assistant", "evidence_label": "AI sales teammate", "funding": null}], "feedback": null}, {"id": "agility-robotics-digit-7092ec41", "name": "Agility Robotics Digit", "aliases": ["Agility Digit", "Digit 5"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "给军机维护团队：人形机器人辅助飞机巡检", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": ["前沿硬件"], "source_count": 1, "sources": ["The Robot Report"], "lead": "最大价值在于把人形机器人纳入多机协同体系：Asylon获美军SBIR合同后，将Agility的Digit人形机器人接入其DroneIQ指挥控制平台，与Guardian无人机、DroneDog四足机器人协作。具体场景：佐治亚州罗宾斯空军基地的华纳罗宾斯航空后勤中心，Digit承担需灵活操作能力的自主飞机巡检任务。", "open_question": "Digit在18个月合同期内能否稳定完成飞机巡检并达到军方验收指标？", "first_seen": "2026-12-03", "updated_at": "2026-12-03", "signals": [{"raw_url": "https://www.therobotreport.com/u-s-air-force-to-test-agilitys-digit-humanoid-in-aircraft-inspections/", "source": "The Robot Report", "signal_date": "2026-12-03", "signal_type": "产品发布", "summary": "Agility宣布Digit人形机器人将随Asylon进入美国空军飞机检测应用，为其上市后首个新部署测试。", "evidence_url": "https://www.therobotreport.com/u-s-air-force-to-test-agilitys-digit-humanoid-in-aircraft-inspections/", "evidence_label": "空军基地巡检部署", "funding": null}], "feedback": null}, {"id": "fly-media-1a4f888c", "name": "Fly Media", "aliases": [], "canonical_url": "", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "海外其他", "one_liner": "帮内容方打造AI虚拟网红，长期连载内容吸粉变现", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["Crunchbase News"], "lead": "Fly Media 的核心设计是打造可长期连载的 AI 动画虚拟角色：虚拟网红 Malu Sinistra 每周在 YouTube 更新半小时以上动画肥皂剧，粉丝会追问她的服装与日常生活，公司凭此获 1000 万美元融资并计划拓展美国市场。", "open_question": "AI动画剧集在美国市场的观众留存与商业变现能力待验证", "first_seen": "2026-12-03", "updated_at": "2026-12-03", "signals": [{"raw_url": "https://news.crunchbase.com/media-entertainment/fly-media-brazil-malu-sinistra-ai-youtube-influencers/", "source": "Crunchbase News", "signal_date": "2026-12-03", "signal_type": "融资动态", "summary": "巴西 Fly Media 获 1000 万美元融资，拟将 AI 动画虚拟角色内容拓展至美国市场。", "evidence_url": "https://news.crunchbase.com/media-entertainment/fly-media-brazil-malu-sinistra-ai-youtube-influencers/", "evidence_label": "Crunchbase独家报道", "funding": {"amount_raw": "$10M", "investors": [], "round": "未披露", "summary": "AI虚拟网红角色与动画剧集内容公司，拓展美国市场"}}], "feedback": null}, {"id": "realsense-57372c6e", "name": "RealSense", "aliases": ["英特尔RealSense分拆公司"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "给机器人厂商提供3D深度相机感知方案", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "前沿硬件"], "source_count": 1, "sources": ["The Robot Report"], "lead": "核心是3D深度相机硬件与机器人感知技术，此前从英特尔分拆独立运营。具体场景：为AMR与人形机器人提供深度视觉输入，公司成立仅17个月即被Cognex以5亿美元现金收购，放弃了原计划2028年IPO。", "open_question": "并入Cognex后能否保留独立决策权并维持机器人客户优先级？", "first_seen": "2026-12-02", "updated_at": "2026-12-02", "signals": [{"raw_url": "https://www.therobotreport.com/realsense-left-one-big-company-why-is-it-joining-another/", "source": "The Robot Report", "signal_date": "2026-12-02", "signal_type": "融资动态", "summary": "Cognex完成以约5亿美元现金收购RealSense，后者自英特尔分拆后放弃IPO计划。", "evidence_url": "https://www.therobotreport.com/realsense-left-one-big-company-why-is-it-joining-another/", "evidence_label": "Cognex收购RealSense", "funding": {"amount_raw": "约5亿美元现金", "investors": ["Cognex"], "round": "并购", "summary": "机器人3D深度相机厂商，自英特尔分拆17个月后被工业视觉巨头收购。"}}], "feedback": null}, {"id": "proception-pro-1-828527c8", "name": "Proception Pro-1", "aliases": ["Proception"], "canonical_url": "", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "面向机器人研究者的双臂灵巧操作开发平台", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "前沿硬件"], "source_count": 1, "sources": ["The Robot Report"], "lead": "核心设计是腱驱 ProHand Gen 2 灵巧手配触觉传感，配合上半身双臂结构从人类示教数据中学习精细操作。售价6.5万美元的Pro-1已开始出货，机器人研究者可手动推至不同工位训练双臂抓取任务。", "open_question": "6.5万美元定价下研究机构和工业客户的实际采购规模待验证。", "first_seen": "2026-12-01", "updated_at": "2026-12-01", "signals": [{"raw_url": "https://www.therobotreport.com/proception-takes-hands-first-approach-with-pro-1-robot/", "source": "The Robot Report", "signal_date": "2026-12-01", "signal_type": "产品发布", "summary": "Proception发布售价6.5万美元的双臂研究机器人Pro-1，已开始向研究者和工业企业出货。", "evidence_url": "https://www.therobotreport.com/proception-takes-hands-first-approach-with-pro-1-robot/", "evidence_label": "腱驱灵巧手+双臂示教", "funding": {"amount_raw": "$11M", "investors": ["未披露"], "round": "种子轮", "summary": "腱驱灵巧手+触觉感知的双臂操作研究机器人，面向灵巧操作研究"}}], "feedback": null}, {"id": "rhosie-rhem-labs-9f59b4d4", "name": "Rhosie（Rhem Labs）", "aliases": ["Rhosie", "Rhem Labs"], "canonical_url": "https://rhem.ai", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "one_liner": "为照护失能或失智老人的家庭，提供全天候全自主护理机器人", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "YC 孵化"], "source_count": 1, "sources": ["YC Launches"], "lead": "Rhosie 采用自研合成神经系统 AEON-1 加六组可插拔健康传感器，全程本地决策、拒绝任何远程接管。用户只需一句语音如\"黄昏后留意爸爸是否游荡\"，机器人便自动巡逻，发现跌倒或游走即刻通知家属。", "open_question": "尚无量产机，需验证真实家庭中长期自主护理的安全性与可靠性", "first_seen": "2026-11-30", "updated_at": "2026-11-30", "signals": [{"raw_url": "https://www.ycombinator.com/launches/Xi2-meet-rhosie-the-fully-autonomous-care-robot", "source": "YC Launches", "signal_date": "2026-11-30", "signal_type": "产品发布", "summary": "YC 2026秋批次孵化项目发布全自主护理机器人Rhosie，开启免费Beta申请，预计2027年Q3交付。", "evidence_url": "https://www.ycombinator.com/launches/Xi2-meet-rhosie-the-fully-autonomous-care-robot", "evidence_label": "YC Launches发布", "funding": {"amount_raw": "未披露", "investors": ["Y Combinator"], "round": "YC孵化（Beta阶段）", "summary": "全自主家庭护理机器人，定位替代高价人工护工"}}], "feedback": null}, {"id": "orchard-ai-134471ec", "name": "Orchard AI", "aliases": ["Orchard AI（约翰迪尔旗下）"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "垂直行业应用", "market": "美国", "one_liner": "帮高价值作物种植者逐棵监测果树长势与产量", "entity_type": "创业团队", "signal_type": "融资动态", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态"], "source_count": 1, "sources": ["The Robot Report"], "lead": "其车载AI相机对农场每棵树、每根藤逐棵拍摄数百张图像，分析果数、果径、颜色与冠层数据，配合FruitScope平台可视化呈现。典型场景：果园经营者用其数据获得逐树产量预估与果实大小分级，指导采收与肥水决策。", "open_question": "收购金额及并入迪尔后的商业化落地节奏未披露", "first_seen": "2026-11-23", "updated_at": "2026-11-23", "signals": [{"raw_url": "https://www.therobotreport.com/how-does-orchard-ai-fit-into-john-deeres-technology-portfolio/", "source": "The Robot Report", "signal_date": "2026-11-23", "signal_type": "融资动态", "summary": "约翰迪尔收购旧金山的作物智能创企Orchard AI，强化其农业AI技术组合。", "evidence_url": "https://www.therobotreport.com/how-does-orchard-ai-fit-into-john-deeres-technology-portfolio/", "evidence_label": "迪尔收购Orchard AI", "funding": {"amount_raw": "未披露", "investors": ["John Deere"], "round": "并购（被John Deere收购）", "summary": "车载AI相机逐树采集作物数据，配FruitScope农业管理平台"}}], "feedback": null}, {"id": "opencomputer-ff2ce9d6", "name": "OpenComputer", "aliases": [], "canonical_url": "https://github.com/diggerhq/opencomputer", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "给研发团队用的开源自托管云端编程Agent", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Show HN"], "lead": "它将Agent执行框架与沙箱跑在同一台持久虚拟机上，首次提交24秒即可落盘，对照方案需53至72秒。会话以git worktree隔离并按回合备份到仓库，虚拟机故障可换机续接，月用量超640会话小时后成本低于按次计费的沙箱。", "open_question": "超640会话小时的成本与稳定性优势需真实企业客户验证", "first_seen": "2026-11-20", "updated_at": "2026-11-20", "signals": [{"raw_url": "https://news.ycombinator.com/item?id=50581403", "source": "Show HN", "signal_date": "2026-11-20", "signal_type": "产品发布", "summary": "OpenComputer在Show HN发布开源云端编程Agent，可自托管于AWS、GCP、Azure云账户，获131赞。", "evidence_url": "https://github.com/diggerhq/opencomputer", "evidence_label": "Show HN发布", "funding": null}], "feedback": null}, {"id": "resin-technologies-e456838a", "name": "Resin Technologies", "aliases": [], "canonical_url": "https://resintechnologies.com/", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "美国", "one_liner": "给硬件团队用AI加速定制电路板设计打样", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": true, "is_featured": true, "featured_reasons": ["融资动态", "YC 孵化"], "source_count": 1, "sources": ["YC Launches"], "lead": "核心机制是自研AI设计软件辅助选型、原理图审查与布线，在投板前拦截错误，再由工程师完成制造与验证交付。某客户的高密度多层板此前需数月，Resin数天内交付，帮其赶上了关键节点。", "open_question": "AI设计软件相比传统设计所缩短周期与降错率缺少可复现数据验证", "first_seen": "2026-11-19", "updated_at": "2026-11-19", "signals": [{"raw_url": "https://www.ycombinator.com/launches/Xkb-resin-technologies-ai-enabled-electronics-firm", "source": "YC Launches", "signal_date": "2026-11-19", "signal_type": "产品发布", "summary": "YC Fall 2026孵化的AI电路设计公司Resin Technologies发布服务，上线两周年化收入达六位数。", "evidence_url": "https://www.ycombinator.com/launches/Xkb-resin-technologies-ai-enabled-electronics-firm", "evidence_label": "YC Launches发布", "funding": {"amount_raw": "未披露", "investors": ["Y Combinator", "Anthropic与YC系天使投资人"], "round": "YC孵化", "summary": "AI辅助PCB设计与打样服务，覆盖机器人、可穿戴等硬件团队"}}], "feedback": null}, {"id": "preload-a7d8aec6", "name": "Preload", "aliases": [], "canonical_url": "https://preload.ai", "domain": "AI 硬件", "sub_sector": "世界模型与物理AI", "market": "美国", "one_liner": "给机器人团队提供手部触觉与肌电数据，补齐视频缺失的力和意图信号", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": true, "featured_reasons": ["YC 孵化", "前沿硬件"], "source_count": 1, "sources": ["YC Launches"], "lead": "核心是一套可穿戴多模态采集栈：头戴相机记录第一人称视角，触觉手套测全手接触压力，前臂肌电捕捉发力意图，三路信号时间同步合成单一数据集。团队已在真实非手术场景采集超350小时数据，并获多家大型医院合作意向，长期瞄准对灵巧度要求最高的手术操作。", "open_question": "触觉加肌电数据能否在机器人实操中带来可量化的灵巧度提升，尚缺验证", "first_seen": "2026-11-18", "updated_at": "2026-11-18", "signals": [{"raw_url": "https://www.ycombinator.com/launches/XWg-preload-internet-scale-touch-data-for-physical-ai", "source": "YC Launches", "signal_date": "2026-11-18", "signal_type": "产品发布", "summary": "YC Fall 2026团队Preload发布可穿戴多模态手部数据采集系统，用于训练机器人灵巧操作。", "evidence_url": "https://www.ycombinator.com/launches/XWg-preload-internet-scale-touch-data-for-physical-ai", "evidence_label": "YC Fall 2026发布", "funding": null}], "feedback": null}, {"id": "switch-ai-8a68d665", "name": "Switch AI", "aliases": ["Switch"], "canonical_url": "", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "one_liner": "给用Slack/Teams的团队：让AI agent当协作队友", "entity_type": "创业团队", "signal_type": "产品发布", "has_funding": false, "is_featured": false, "featured_reasons": [], "source_count": 1, "sources": ["Product Hunt"], "lead": "Switch AI 将 AI agents 直接接入 Slack 或 Teams，让 agent 像队友一样参与团队协作对话。目前仅披露这一方向，具体产品形态与功能细节待公开。", "open_question": "AI agent在Slack/Teams中的实际任务完成能力与稳定性如何验证？", "first_seen": "2026-11-09", "updated_at": "2026-11-09", "signals": [{"raw_url": "https://www.producthunt.com/products/switch-11", "source": "Product Hunt", "signal_date": "2026-11-09", "signal_type": "产品发布", "summary": "Switch AI 在 Product Hunt 发布，主打让 AI agents 成为 Slack/Teams 中的协作队友。", "evidence_url": "https://www.producthunt.com/products/switch-11", "evidence_label": "Product Hunt 发布", "funding": null}], "feedback": null}], "funding": {"events": [{"project_id": "encore-af580f7a", "project_name": "Encore", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "海外其他", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "未披露", "amount_raw": "€6M（600万欧元）", "investors": ["DIG Ventures", "既有投资者"], "summary": "AI驱动软件开发基础设施公司", "evidence_url": "https://tech.eu/2026/12/09/dig-ventures-backs-encores-eur6m-round-to-advance-ai-driven-software-development/", "source": "Tech.eu"}, {"project_id": "proj-38b8913a", "project_name": "安澜动力", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "中国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "Pre-A轮", "amount_raw": "数千万元", "investors": ["浙创投"], "summary": "电动摩托艇整机，自研动力控制体系，面向水上运动消费", "evidence_url": "https://news.pedaily.cn/202612/573022.shtml", "source": "投资界 Pedaily"}, {"project_id": "gojiberry-3295c503", "project_name": "Gojiberry", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "海外其他", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "未披露", "amount_raw": "$4M", "investors": [], "summary": "面向中小企业B2B销售团队的AI销售代理平台，自动化潜客研究、外联与跟进", "evidence_url": "https://siliconangle.com/2026/12/09/ai-sales-agent-startup-gojiberry-raises-4m-after-hitting-5m-in-recurring-revenue/", "source": "SiliconANGLE"}, {"project_id": "proj-9c235769", "project_name": "媲美科技", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "中国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "天使+轮", "amount_raw": "数千万元", "investors": ["沐曦股份", "孚腾资本"], "summary": "端侧语音基础模型公司，布局配音、多语种合成与实时交互三款模型", "evidence_url": "https://news.pedaily.cn/202612/573034.shtml", "source": "投资界 Pedaily"}, {"project_id": "proj-6ec94e56", "project_name": "汉阳科技", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "中国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "新一轮", "amount_raw": "近2亿元", "investors": ["孚腾资本", "元禾璞华", "张科垚坤", "谷雨嘉禾"], "summary": "消费级扫雪机器人，模块化架构覆盖家庭到商用扫雪", "evidence_url": "https://news.pedaily.cn/202612/573040.shtml", "source": "投资界 Pedaily"}, {"project_id": "trame-labs-17920c03", "project_name": "Trame Labs", "domain": "AI 应用", "sub_sector": "垂直行业应用", "market": "海外其他", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "未披露", "amount_raw": "$4M", "investors": ["SISTAFUND", "Passion Capital", "Arāya Ventures"], "summary": "面向财务团队的AI基础设施产品，具体形态待公开", "evidence_url": "https://tech.eu/2026/12/09/trame-labs-vision-for-ai-driven-finance-teams-attracts-4m-in-funding/", "source": "Tech.eu"}, {"project_id": "reflection-robotics-1a2f8cd1", "project_name": "Reflection Robotics", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "种子轮", "amount_raw": "1200万美元", "investors": ["Cota Capital", "Fusion Fund"], "summary": "训练可快速示教精密任务的机器人基础模型RM-1，兼容存量工厂机械臂。", "evidence_url": "https://techcrunch.com/2026/12/09/reflection-robotics-new-model-aims-to-one-shot-electronics-manufacturing/", "source": "TechCrunch AI"}, {"project_id": "overland-ai-95cb1341", "project_name": "Overland AI", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-09", "round": "股权+风险债权混合", "amount_raw": "$360M（$300M股权+$60M债权）", "investors": ["Benchmark", "NEA", "Sands Capital", "TriplePoint Capital", "Erebor Bank"], "summary": "为美军研发IBEX自主运输车及Spark存量车自主化模块", "evidence_url": "https://siliconangle.com/2026/12/08/overland-ai-raises-360m-to-develop-autonomous-military-vehicles/", "source": "SiliconANGLE"}, {"project_id": "concept-49376c9c", "project_name": "Concept", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-08", "round": "种子轮", "amount_raw": "$18M", "investors": ["Andreessen Horowitz", "Abstract", "Definition", "Conviction", "Eric Glyman（个人）", "Karim Atiyeh（个人）"], "summary": "应用型AI研究公司，产品为可替代人类员工的Agent Operator，强调企业入职式培训", "evidence_url": "https://techcrunch.com/2026/12/08/concept-raises-18m-to-teach-ai-agents-how-to-be-good-coworkers/", "source": "TechCrunch AI"}, {"project_id": "burro-c6ba45f1", "project_name": "Burro", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-08", "round": "Series C", "amount_raw": "$30M（累计$63M）", "investors": ["Capri Ventures", "Catalyst Investors", "Capagro", "Voyager Capital", "AT&T Ventures"], "summary": "面向农场、葡萄园与工地的卡车形态户外自主作业机器人，主打重载运输与喷洒。", "evidence_url": "https://siliconangle.com/2026/12/08/agricultural-and-industrial-robotics-firm-burro-bags-30m-in-funding/", "source": "SiliconANGLE"}, {"project_id": "bites-44a8b851", "project_name": "Bites", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-08", "round": "Seed", "amount_raw": "$6M", "investors": ["Google Ventures"], "summary": "AI原生餐饮点单平台，直连消费者与餐厅，绕开外卖平台抽成", "evidence_url": "https://techcrunch.com/2026/12/08/grubhub-co-founders-ai-native-food-ordering-startup-bites-raises-6-million/", "source": "TechCrunch AI"}, {"project_id": "contextpath-2619de52", "project_name": "ContextPath", "domain": "AI 应用", "sub_sector": "企业工作流Agent", "market": "海外其他", "entity_type": "创业团队", "signal_date": "2026-12-08", "round": "Seed", "amount_raw": "$6.5M", "investors": [], "summary": "企业AI软件，评估任务自动化并同步更新AI工具", "evidence_url": "https://news.crunchbase.com/ai/contextpath-enterprise-ai-sabir-alizada-majdi-haouech-meta/", "source": "Crunchbase News"}, {"project_id": "proj-59d8bf0a", "project_name": "达显身手机器人", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "中国", "entity_type": "创业团队", "signal_date": "2026-12-05", "round": "新一轮融资", "amount_raw": "数亿元人民币", "investors": ["顺为资本", "中关村资本", "慧目资本"], "summary": "真直驱灵巧手，首款产品T1已小批量交付，客户超20家", "evidence_url": "https://www.chinaventure.com.cn/news/80-20261205-394347.html", "source": "投中网 ChinaVenture"}, {"project_id": "fly-media-1a4f888c", "project_name": "Fly Media", "domain": "AI 应用", "sub_sector": "消费与内容应用", "market": "海外其他", "entity_type": "创业团队", "signal_date": "2026-12-03", "round": "未披露", "amount_raw": "$10M", "investors": [], "summary": "AI虚拟网红角色与动画剧集内容公司，拓展美国市场", "evidence_url": "https://news.crunchbase.com/media-entertainment/fly-media-brazil-malu-sinistra-ai-youtube-influencers/", "source": "Crunchbase News"}, {"project_id": "realsense-57372c6e", "project_name": "RealSense", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-02", "round": "并购", "amount_raw": "约5亿美元现金", "investors": ["Cognex"], "summary": "机器人3D深度相机厂商，自英特尔分拆17个月后被工业视觉巨头收购。", "evidence_url": "https://www.therobotreport.com/realsense-left-one-big-company-why-is-it-joining-another/", "source": "The Robot Report"}, {"project_id": "proception-pro-1-828527c8", "project_name": "Proception Pro-1", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-12-01", "round": "种子轮", "amount_raw": "$11M", "investors": ["未披露"], "summary": "腱驱灵巧手+触觉感知的双臂操作研究机器人，面向灵巧操作研究", "evidence_url": "https://www.therobotreport.com/proception-takes-hands-first-approach-with-pro-1-robot/", "source": "The Robot Report"}, {"project_id": "rhosie-rhem-labs-9f59b4d4", "project_name": "Rhosie（Rhem Labs）", "domain": "AI 硬件", "sub_sector": "具身与机器人", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-11-30", "round": "YC孵化（Beta阶段）", "amount_raw": "未披露", "investors": ["Y Combinator"], "summary": "全自主家庭护理机器人，定位替代高价人工护工", "evidence_url": "https://www.ycombinator.com/launches/Xi2-meet-rhosie-the-fully-autonomous-care-robot", "source": "YC Launches"}, {"project_id": "orchard-ai-134471ec", "project_name": "Orchard AI", "domain": "AI 应用", "sub_sector": "垂直行业应用", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-11-23", "round": "并购（被John Deere收购）", "amount_raw": "未披露", "investors": ["John Deere"], "summary": "车载AI相机逐树采集作物数据，配FruitScope农业管理平台", "evidence_url": "https://www.therobotreport.com/how-does-orchard-ai-fit-into-john-deeres-technology-portfolio/", "source": "The Robot Report"}, {"project_id": "resin-technologies-e456838a", "project_name": "Resin Technologies", "domain": "AI 硬件", "sub_sector": "端侧与智能设备", "market": "美国", "entity_type": "创业团队", "signal_date": "2026-11-19", "round": "YC孵化", "amount_raw": "未披露", "investors": ["Y Combinator", "Anthropic与YC系天使投资人"], "summary": "AI辅助PCB设计与打样服务，覆盖机器人、可穿戴等硬件团队", "evidence_url": "https://www.ycombinator.com/launches/Xkb-resin-technologies-ai-enabled-electronics-firm", "source": "YC Launches"}]}, "sources": [{"source": "TechCrunch AI", "kind": "rss_paged", "group": "global_news", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 20, "last_error": "", "min_date": "2026-12-02", "max_date": "2026-12-09", "total_raw": 61, "pending": 29, "kept": 11, "dropped": 21, "drop_after_read": 0, "enriched_projects": 5}, {"source": "SiliconANGLE", "kind": "rss_paged", "group": "global_news", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 30, "last_error": "", "min_date": "2026-12-03", "max_date": "2026-12-09", "total_raw": 92, "pending": 55, "kept": 16, "dropped": 21, "drop_after_read": 0, "enriched_projects": 4}, {"source": "Tech.eu", "kind": "rss_paged", "group": "global_funding", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 20, "last_error": "", "min_date": "2026-12-07", "max_date": "2026-12-09", "total_raw": 24, "pending": 0, "kept": 10, "dropped": 14, "drop_after_read": 0, "enriched_projects": 3}, {"source": "Crunchbase News", "kind": "rss_paged", "group": "global_funding", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 10, "last_error": "", "min_date": "2026-11-17", "max_date": "2026-12-09", "total_raw": 30, "pending": 3, "kept": 3, "dropped": 23, "drop_after_read": 1, "enriched_projects": 2}, {"source": "Product Hunt", "kind": "atom", "group": "launch", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 50, "last_error": "", "min_date": "2026-10-30", "max_date": "2026-12-08", "total_raw": 55, "pending": 19, "kept": 26, "dropped": 10, "drop_after_read": 0, "enriched_projects": 3}, {"source": "YC Launches", "kind": "yc_json_paged", "group": "launch", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 20, "last_error": "", "min_date": "2026-11-16", "max_date": "2026-12-08", "total_raw": 60, "pending": 27, "kept": 29, "dropped": 4, "drop_after_read": 0, "enriched_projects": 4}, {"source": "Show HN", "kind": "hn_json_paged", "group": "launch", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 50, "last_error": "", "min_date": "2026-11-16", "max_date": "2026-12-09", "total_raw": 190, "pending": 114, "kept": 22, "dropped": 54, "drop_after_read": 0, "enriched_projects": 4}, {"source": "Hackster.io", "kind": "atom", "group": "hardware", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 25, "last_error": "", "min_date": "2026-11-30", "max_date": "2026-12-09", "total_raw": 27, "pending": 0, "kept": 3, "dropped": 23, "drop_after_read": 1, "enriched_projects": 2}, {"source": "The Robot Report", "kind": "rss_paged", "group": "hardware", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 15, "last_error": "", "min_date": "2026-11-12", "max_date": "2026-12-09", "total_raw": 45, "pending": 5, "kept": 19, "dropped": 21, "drop_after_read": 0, "enriched_projects": 4}, {"source": "投资界 Pedaily", "kind": "pedaily_paged", "group": "cn_vc", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 20, "last_error": "", "min_date": "2026-12-08", "max_date": "2026-12-09", "total_raw": 60, "pending": 30, "kept": 5, "dropped": 25, "drop_after_read": 0, "enriched_projects": 3}, {"source": "投中网 ChinaVenture", "kind": "chinaventure_html", "group": "cn_vc", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 35, "last_error": "", "min_date": "2024-07-25", "max_date": "2026-12-09", "total_raw": 35, "pending": 22, "kept": 2, "dropped": 11, "drop_after_read": 0, "enriched_projects": 1}, {"source": "极客公园 GeekPark", "kind": "rss", "group": "cn_tech", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 30, "last_error": "", "min_date": "2026-12-01", "max_date": "2026-12-09", "total_raw": 31, "pending": 10, "kept": 3, "dropped": 18, "drop_after_read": 0, "enriched_projects": 2}, {"source": "量子位 QbitAI", "kind": "rss_paged", "group": "cn_tech", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 10, "last_error": "", "min_date": "2026-12-05", "max_date": "2026-12-09", "total_raw": 30, "pending": 2, "kept": 6, "dropped": 22, "drop_after_read": 0, "enriched_projects": 1}, {"source": "爱范儿 ifanr", "kind": "rss", "group": "cn_tech", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 20, "last_error": "", "min_date": "2026-12-07", "max_date": "2026-12-09", "total_raw": 20, "pending": 16, "kept": 1, "dropped": 3, "drop_after_read": 0, "enriched_projects": 1}, {"source": "雷峰网 Leiphone", "kind": "rss", "group": "cn_tech", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 20, "last_error": "", "min_date": "2026-12-08", "max_date": "2026-12-09", "total_raw": 20, "pending": 16, "kept": 2, "dropped": 2, "drop_after_read": 0, "enriched_projects": 0}, {"source": "钛媒体 TMTPost", "kind": "rss", "group": "cn_vc", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 17, "last_error": "", "min_date": "2026-12-09", "max_date": "2026-12-09", "total_raw": 17, "pending": 13, "kept": 0, "dropped": 4, "drop_after_read": 0, "enriched_projects": 0}, {"source": "少数派 SSPai", "kind": "rss", "group": "cn_tech", "last_status": "成功", "last_time": "2026-12-09T15:13:51+00:00", "last_found": 10, "last_error": "", "min_date": "2026-12-07", "max_date": "2026-12-09", "total_raw": 10, "pending": 6, "kept": 0, "dropped": 4, "drop_after_read": 0, "enriched_projects": 0}], "llm_summary": [{"stage": "enrich", "model": "kimi-for-coding", "calls": 88, "items": 88, "input_tokens": 98626, "output_tokens": 56181, "duration_ms": 1189689}, {"stage": "screen", "model": "kimi-for-coding", "calls": 43, "items": 455, "input_tokens": 56013, "output_tokens": 93396, "duration_ms": 2175876}]}</script>
 <script>
 const DATA = JSON.parse(document.getElementById('atlas-data').textContent);
-const FB_KEY = 'venture-atlas.feedback.v3';
+const IS_LOCAL = DATA.mode === 'local';
+const FB_KEY = 'venture-atlas.feedback.v4';
 const THEME_KEY = 'venture-atlas.theme.v1';
 
-// Theme management aligned with GoalCal
+// Theme
 const root = document.documentElement;
 const themeBtn = document.getElementById('theme-toggle');
 function applyTheme(t) {
-  if (t === 'dark') {
-    root.setAttribute('data-theme', 'dark');
-    themeBtn.textContent = '切换浅色';
-  } else {
-    root.removeAttribute('data-theme');
-    themeBtn.textContent = '切换深色';
-  }
+  if (t === 'dark') { root.setAttribute('data-theme', 'dark'); themeBtn.textContent = '切换浅色'; }
+  else { root.removeAttribute('data-theme'); themeBtn.textContent = '切换深色'; }
   try { localStorage.setItem(THEME_KEY, t); } catch {}
 }
-try {
-  const savedTheme = localStorage.getItem(THEME_KEY);
-  if (savedTheme === 'dark') applyTheme('dark');
-} catch {}
+try { if (localStorage.getItem(THEME_KEY) === 'dark') applyTheme('dark'); } catch {}
 themeBtn.onclick = () => applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
 
-let localFb = {};
-try { localFb = JSON.parse(localStorage.getItem(FB_KEY) || '{}') || {}; } catch {}
-
-function getFb(p) {
-  return localFb[p.id] || p.feedback || { watched: false, relevance: '', card_issue: false, note: '' };
+// Mode-aware state (local SQLite vs zero-login public localStorage)
+let localStore = {};
+if (!IS_LOCAL) {
+  try { localStore = JSON.parse(localStorage.getItem(FB_KEY) || '{}') || {}; } catch {}
 }
-function updateFb(p, patch) {
-  const cur = { ...getFb(p), ...patch, updated_at: new Date().toISOString() };
-  if (!cur.watched && !cur.relevance && !cur.card_issue && !cur.note) delete localFb[p.id];
-  else localFb[p.id] = cur;
-  try { localStorage.setItem(FB_KEY, JSON.stringify(localFb)); } catch {}
-  renderRadar();
+const serverFb = {};
+for (const p of DATA.projects) {
+  if (p.feedback) serverFb[p.id] = p.feedback;
+}
+
+if (IS_LOCAL) {
+  document.getElementById('open-add').hidden = false;
+  document.getElementById('export-fb').hidden = false;
+  document.getElementById('btn-hide-noise').hidden = false;
+}
+
+function getFb(pid) {
+  const base = { watched: false, is_read: false, relevance: '', card_issue: false, note: '' };
+  return { ...base, ...(IS_LOCAL ? serverFb[pid] : localStore[pid]) };
+}
+
+async function saveFb(pid, patch) {
+  const next = { ...getFb(pid), ...patch, updated_at: new Date().toISOString() };
+  if (IS_LOCAL) {
+    serverFb[pid] = next;
+    try {
+      await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ project_id: pid, ...next }),
+      });
+    } catch {}
+  } else {
+    localStore[pid] = next;
+    try { localStorage.setItem(FB_KEY, JSON.stringify(localStore)); } catch {}
+  }
+  renderAll();
 }
 
 document.getElementById('gen-time').textContent = '更新 · ' + DATA.generated_at.slice(0, 16).replace('T', ' ');
-document.getElementById('nav-cnt-radar').textContent = DATA.projects.length;
-document.getElementById('nav-cnt-fund').textContent = DATA.funding.events.length;
-document.getElementById('nav-cnt-src').textContent = DATA.sources.length;
+if ((DATA.sources || []).some(s => s.last_status === '失败')) {
+  document.getElementById('src-err-dot').hidden = false;
+}
 
-for (const btn of document.querySelectorAll('.nav-item')) {
+// Navigation
+let activeView = 'radar';
+function switchView(v) {
+  activeView = v;
+  for (const b of document.querySelectorAll('[data-view]')) {
+    b.classList.toggle('active', b.dataset.view === v);
+  }
+  document.getElementById('view-radar').hidden = v !== 'radar';
+  document.getElementById('view-funding').hidden = v !== 'funding';
+  document.getElementById('view-watched').hidden = v !== 'watched';
+  document.getElementById('view-sources').hidden = v !== 'sources';
+  renderAll();
+}
+for (const b of document.querySelectorAll('[data-view]')) {
+  b.onclick = () => switchView(b.dataset.view);
+}
+
+// Filters state (zero dropdowns)
+const state = {
+  query: '', domain: '', focus: '', days: 30,
+  tagType: '', tagValue: '', unreadOnly: false, compact: false, hideNoise: IS_LOCAL,
+  fdays: 30, fdom: '', fmkt: '', openPid: '',
+};
+
+const searchEl = document.getElementById('site-search');
+const searchClear = document.getElementById('search-clear');
+searchEl.oninput = () => {
+  state.query = searchEl.value.trim().toLowerCase();
+  searchClear.hidden = !state.query;
+  renderRadar();
+};
+searchClear.onclick = () => {
+  searchEl.value = ''; state.query = ''; searchClear.hidden = true; renderRadar();
+};
+
+for (const btn of document.querySelectorAll('#radar-chips .chip')) {
   btn.onclick = () => {
-    for (const b of document.querySelectorAll('.nav-item')) b.classList.toggle('active', b === btn);
-    const v = btn.dataset.view;
-    document.getElementById('view-radar').hidden = v !== 'radar';
-    document.getElementById('view-funding').hidden = v !== 'funding';
-    document.getElementById('view-sources').hidden = v !== 'sources';
-  };
-}
-
-const srcSet = new Set();
-for (const p of DATA.projects) for (const s of (p.signals || [])) srcSet.add(s.source);
-const fSource = document.getElementById('f-source');
-for (const s of [...srcSet].sort()) {
-  const opt = document.createElement('option');
-  opt.value = s; opt.textContent = s; fSource.appendChild(opt);
-}
-
-let activeScope = 'all';
-for (const tab of document.querySelectorAll('.scope-tab')) {
-  tab.onclick = () => {
-    activeScope = tab.dataset.scope;
-    for (const t of document.querySelectorAll('.scope-tab')) t.setAttribute('aria-pressed', String(t === tab));
+    if ('dom' in btn.dataset) {
+      state.domain = btn.dataset.dom;
+      for (const b of document.querySelectorAll('#radar-chips [data-dom]')) b.setAttribute('aria-pressed', String(b === btn));
+    } else if ('focus' in btn.dataset) {
+      const f = btn.dataset.focus;
+      state.focus = state.focus === f ? '' : f;
+      for (const b of document.querySelectorAll('#radar-chips [data-focus]')) b.setAttribute('aria-pressed', String(b.dataset.focus === state.focus));
+    } else if ('days' in btn.dataset) {
+      state.days = parseInt(btn.dataset.days, 10);
+      for (const b of document.querySelectorAll('#radar-chips [data-days]')) b.setAttribute('aria-pressed', String(b === btn));
+    }
     renderRadar();
   };
 }
-for (const id of ['f-days', 'f-domain', 'f-entity', 'f-signal', 'f-market', 'f-source', 'hide-noise']) {
-  document.getElementById(id).onchange = renderRadar;
+
+document.getElementById('btn-unread-only').onclick = () => {
+  state.unreadOnly = !state.unreadOnly;
+  document.getElementById('btn-unread-only').setAttribute('aria-pressed', String(state.unreadOnly));
+  renderRadar();
+};
+document.getElementById('btn-density').onclick = () => {
+  state.compact = !state.compact;
+  document.getElementById('btn-density').setAttribute('aria-pressed', String(state.compact));
+  renderRadar();
+};
+document.getElementById('btn-hide-noise').onclick = () => {
+  state.hideNoise = !state.hideNoise;
+  document.getElementById('btn-hide-noise').setAttribute('aria-pressed', String(state.hideNoise));
+  renderRadar();
+};
+
+function setTagFilter(type, value) {
+  state.tagType = type; state.tagValue = value;
+  const pill = document.getElementById('active-tag-pill');
+  if (value) {
+    pill.textContent = (type === 'source' ? '信源: ' : '细分: ') + value + ' ×';
+    pill.hidden = false;
+  } else {
+    pill.hidden = true;
+  }
+  renderRadar();
+}
+document.getElementById('active-tag-pill').onclick = () => setTagFilter('', '');
+
+for (const btn of document.querySelectorAll('#funding-chips .chip')) {
+  btn.onclick = () => {
+    if ('fdays' in btn.dataset) {
+      state.fdays = parseInt(btn.dataset.fdays, 10);
+      for (const b of document.querySelectorAll('#funding-chips [data-fdays]')) b.setAttribute('aria-pressed', String(b === btn));
+    } else if ('fdom' in btn.dataset) {
+      state.fdom = btn.dataset.fdom;
+      for (const b of document.querySelectorAll('#funding-chips [data-fdom]')) b.setAttribute('aria-pressed', String(b === btn));
+    } else if ('fmkt' in btn.dataset) {
+      state.fmkt = btn.dataset.fmkt;
+      for (const b of document.querySelectorAll('#funding-chips [data-fmkt]')) b.setAttribute('aria-pressed', String(b === btn));
+    }
+    renderFunding();
+  };
 }
 
 function withinDays(dateStr, days) {
@@ -332,113 +521,212 @@ function withinDays(dateStr, days) {
   return (ref - d) / 86400000 <= days;
 }
 
+function formatDateHeader(isoDay) {
+  if (!isoDay) return '未知日期';
+  const ref = DATA.reference_date;
+  const d = new Date(isoDay + 'T00:00:00Z');
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const wd = isNaN(d.getTime()) ? '' : weekdays[d.getUTCDay()];
+  const prefix = isoDay === ref ? '今天 ' : '';
+  const m = parseInt(isoDay.slice(5, 7), 10);
+  const day = parseInt(isoDay.slice(8, 10), 10);
+  return `${prefix}${m}月${day}日 · ${wd}`;
+}
+
 function esc(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function renderRadar() {
-  const days = parseInt(document.getElementById('f-days').value, 10);
-  const dom = document.getElementById('f-domain').value;
-  const ent = document.getElementById('f-entity').value;
-  const sig = document.getElementById('f-signal').value;
-  const mkt = document.getElementById('f-market').value;
-  const src = document.getElementById('f-source').value;
-  const hideNoise = document.getElementById('hide-noise').checked;
+function buildCardElement(p) {
+  const fb = getFb(p.id);
+  const el = document.createElement('article');
+  el.className = 'card' + (fb.is_read ? ' is-read' : '') + (state.compact ? ' compact' : '');
+  const domPill = p.domain === 'AI 硬件' ? 'pill-hw' : 'pill-app';
+  const featHtml = p.is_featured && p.featured_reasons && p.featured_reasons.length
+    ? `<span class="pill pill-feat">重点 · ${esc(p.featured_reasons[0])}</span>` : '';
+  const multiSrcHtml = p.source_count > 1
+    ? `<span class="pill pill-soft">${p.source_count} 源报道</span>` : '';
+  const srcTagsHtml = (p.sources || []).map(s => `<button class="pill pill-soft pill-btn src-tag" data-src="${esc(s)}">${esc(s)}</button>`).join('');
 
-  const list = document.getElementById('radar-list');
-  list.innerHTML = '';
-  let shown = 0;
-
-  for (const p of DATA.projects) {
-    const fb = getFb(p);
-    if (activeScope === 'watched' && !fb.watched) continue;
-    if (hideNoise && fb.relevance === 'noise') continue;
-    if (!withinDays(p.updated_at || p.first_seen, days)) continue;
-    if (dom && p.domain !== dom) continue;
-    if (ent && p.entity_type !== ent) continue;
-    if (sig && p.signal_type !== sig && !(p.signals || []).some(s => s.signal_type === sig)) continue;
-    if (mkt && p.market !== mkt) continue;
-    if (src && !(p.signals || []).some(s => s.source === src)) continue;
-
-    shown++;
-    const el = document.createElement('article');
-    el.className = 'card';
-    const domPill = p.domain === 'AI 硬件' ? 'pill-hw' : 'pill-app';
-    const hasFund = (p.signals || []).some(s => s.funding);
-    const sigHtml = (p.signals || []).map(s => {
-      const fTag = s.funding ? ` <span class="pill pill-fund">${esc(s.funding.round || '')} ${esc(s.funding.amount_raw || '')}</span>` : '';
-      return `<li><b>${esc(s.signal_date)}</b> · ${esc(s.source)} · ${esc(s.signal_type)}${fTag} — ${esc(s.summary)} <a href="${esc(s.evidence_url)}" target="_blank" rel="noopener">${esc(s.evidence_label || '原文')}</a></li>`;
-    }).join('');
-    const showNoteRow = fb.card_issue || Boolean(fb.note);
-
-    el.innerHTML = `
-      <div class="card-top">
-        <div class="pills">
-          <span class="pill ${domPill}">${esc(p.domain)}</span>
-          <span class="pill pill-soft">${esc(p.sub_sector)}</span>
-          <span class="pill pill-soft">${esc(p.entity_type)}</span>
-          ${hasFund ? '<span class="pill pill-fund">含融资</span>' : ''}
-          <span>${esc(p.market)} · ${(p.updated_at || p.first_seen || '').slice(0,10)}</span>
-        </div>
-        <button class="btn-subtle btn-watch" aria-pressed="${fb.watched}">${fb.watched ? '已关注' : '关注'}</button>
+  el.innerHTML = `
+    <div class="card-top">
+      <div class="pills">
+        <span class="pill ${domPill}">${esc(p.domain)}</span>
+        <button class="pill pill-soft pill-btn sec-tag" data-sec="${esc(p.sub_sector)}">${esc(p.sub_sector)}</button>
+        <span class="pill pill-soft">${esc(p.entity_type)}</span>
+        ${p.has_funding ? '<span class="pill pill-fund">含融资</span>' : ''}
+        ${featHtml}
+        ${multiSrcHtml}
       </div>
-      <div class="card-title-row">
-        <h2>${esc(p.name)}</h2>
-        ${p.aliases && p.aliases.length ? `<span class="aliases">${esc(p.aliases.slice(0,3).join(' / '))}</span>` : ''}
+      <button class="btn-xs btn-watch" aria-pressed="${fb.watched}">${fb.watched ? '已关注' : '关注'}</button>
+    </div>
+    <div class="card-title-row">
+      <h2>${esc(p.name)}</h2>
+      ${p.aliases && p.aliases.length ? `<span class="aliases">${esc(p.aliases.slice(0,3).join(' / '))}</span>` : ''}
+    </div>
+    ${p.one_liner ? `<p class="one-liner">${esc(p.one_liner)}</p>` : ''}
+    <p class="lead">${esc(p.lead)}</p>
+    <div class="card-foot">
+      <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+        <span>${esc(p.market)} · ${(p.signals || []).length} 条历史 · </span>${srcTagsHtml}
       </div>
-      ${p.one_liner ? `<p class="one-liner">${esc(p.one_liner)}</p>` : ''}
-      <p class="lead">${esc(p.lead)}</p>
-      ${p.open_question ? `<div class="open-q">待核验：${esc(p.open_question)}</div>` : ''}
-      <details>
-        <summary>时间线与原文 (${(p.signals || []).length})${p.canonical_url ? ` · <a href="${esc(p.canonical_url)}" target="_blank" rel="noopener">官网/仓库</a>` : ''}</summary>
-        <ol class="timeline">${sigHtml}</ol>
-      </details>
-      <div class="card-foot">
-        <div class="foot-left">
-          <button class="btn-subtle btn-follow" aria-pressed="${fb.relevance === 'follow'}">值得跟进</button>
-          <button class="btn-subtle is-noise btn-noise" aria-pressed="${fb.relevance === 'noise'}">标为噪音</button>
-        </div>
-        <div class="foot-right">
-          <button class="btn-subtle is-issue btn-issue" aria-pressed="${fb.card_issue}">卡片待改</button>
-        </div>
-      </div>
-      ${showNoteRow ? `<div class="note-row"><input type="text" placeholder="写一句哪里需要改进（如：场景不清 / 归类有误）" value="${esc(fb.note || '')}"></div>` : ''}
-    `;
+      ${IS_LOCAL ? `
+      <div class="foot-actions">
+        <button class="btn-xs btn-follow" aria-pressed="${fb.relevance === 'follow'}">跟进</button>
+        <button class="btn-xs btn-noise" aria-pressed="${fb.relevance === 'noise'}">噪音</button>
+        <button class="btn-xs is-issue btn-issue" aria-pressed="${fb.card_issue}">待改</button>
+      </div>` : ''}
+    </div>
+  `;
 
-    el.querySelector('.btn-watch').onclick = () => updateFb(p, { watched: !fb.watched });
-    el.querySelector('.btn-follow').onclick = () => updateFb(p, { relevance: fb.relevance === 'follow' ? '' : 'follow' });
-    el.querySelector('.btn-noise').onclick = () => updateFb(p, { relevance: fb.relevance === 'noise' ? '' : 'noise' });
-    el.querySelector('.btn-issue').onclick = () => updateFb(p, { card_issue: !fb.card_issue });
-    const noteInput = el.querySelector('.note-row input');
-    if (noteInput) {
-      noteInput.onchange = e => updateFb(p, { note: e.target.value.trim() });
-    }
-    list.appendChild(el);
+  el.onclick = () => openDrawer(p.id);
+  el.querySelector('.sec-tag').onclick = e => { e.stopPropagation(); setTagFilter('sector', p.sub_sector); };
+  for (const st of el.querySelectorAll('.src-tag')) {
+    st.onclick = e => { e.stopPropagation(); setTagFilter('source', st.dataset.src); };
   }
-  document.getElementById('radar-count').textContent = shown + ' 个项目';
-  document.getElementById('radar-empty').hidden = shown !== 0;
+  el.querySelector('.btn-watch').onclick = e => { e.stopPropagation(); saveFb(p.id, { watched: !fb.watched }); };
+  if (IS_LOCAL) {
+    el.querySelector('.btn-follow').onclick = e => { e.stopPropagation(); saveFb(p.id, { relevance: fb.relevance === 'follow' ? '' : 'follow' }); };
+    el.querySelector('.btn-noise').onclick = e => { e.stopPropagation(); saveFb(p.id, { relevance: fb.relevance === 'noise' ? '' : 'noise' }); };
+    el.querySelector('.btn-issue').onclick = e => { e.stopPropagation(); saveFb(p.id, { card_issue: !fb.card_issue }); openDrawer(p.id); };
+  }
+  return el;
 }
 
-document.getElementById('export-fb').onclick = () => {
-  const rows = Object.entries(localFb).map(([project_id, v]) => ({ project_id, ...v }));
-  const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'radar-feedback.json';
-  a.click();
-};
+function matchesSearch(p, q) {
+  if (!q) return true;
+  const hay = [
+    p.name, ...(p.aliases || []), p.one_liner, p.lead, p.sub_sector, p.market,
+    ...(p.signals || []).map(s => s.summary + ' ' + (s.funding ? (s.funding.investors || []).join(' ') : '')),
+  ].join(' ').toLowerCase();
+  return hay.includes(q);
+}
 
+function renderRadar() {
+  let unreadTotal = 0;
+  const matched = [];
+  for (const p of DATA.projects) {
+    const fb = getFb(p.id);
+    if (!fb.is_read && !(state.hideNoise && fb.relevance === 'noise')) unreadTotal++;
+    if (state.hideNoise && fb.relevance === 'noise') continue;
+    if (state.unreadOnly && fb.is_read) continue;
+    if (!withinDays(p.updated_at || p.first_seen, state.days)) continue;
+    if (state.domain && p.domain !== state.domain) continue;
+    if (state.focus === 'startup' && p.entity_type !== '创业团队') continue;
+    if (state.focus === 'featured' && !p.is_featured) continue;
+    if (state.focus === 'funding' && !p.has_funding) continue;
+    if (state.tagType === 'sector' && p.sub_sector !== state.tagValue) continue;
+    if (state.tagType === 'source' && !(p.sources || []).includes(state.tagValue)) continue;
+    if (!matchesSearch(p, state.query)) continue;
+    matched.push(p);
+  }
+
+  const unreadPill = document.getElementById('nav-unread');
+  unreadPill.textContent = unreadTotal > 0 ? unreadTotal + ' 未读' : '';
+  unreadPill.hidden = unreadTotal === 0;
+
+  const byDay = new Map();
+  for (const p of matched) {
+    const day = (p.updated_at || p.first_seen || '').slice(0, 10) || '未知';
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(p);
+  }
+  const daysSorted = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
+  const feed = document.getElementById('radar-feed');
+  feed.innerHTML = '';
+
+  for (const day of daysSorted) {
+    const groupItems = byDay.get(day).sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
+    const sec = document.createElement('div');
+    sec.className = 'date-group';
+    sec.innerHTML = `<div class="date-head"><span>${esc(formatDateHeader(day))}</span><span class="meta">· ${groupItems.length} 家公司</span></div><div class="cards"></div>`;
+    const list = sec.querySelector('.cards');
+    for (const p of groupItems) list.appendChild(buildCardElement(p));
+    feed.appendChild(sec);
+  }
+
+  document.getElementById('radar-count').textContent = `${matched.length} 家公司`;
+  document.getElementById('radar-empty').hidden = matched.length !== 0;
+}
+
+// Company Profile Drawer
+const drawerWrap = document.getElementById('company-drawer');
+function openDrawer(pid) {
+  const p = DATA.projects.find(x => x.id === pid);
+  if (!p) return;
+  state.openPid = pid;
+  const fb = getFb(pid);
+  if (!fb.is_read) saveFb(pid, { is_read: true });
+
+  const domPill = p.domain === 'AI 硬件' ? 'pill-hw' : 'pill-app';
+  document.getElementById('drawer-pills').innerHTML = `
+    <span class="pill ${domPill}">${esc(p.domain)}</span>
+    <span class="pill pill-soft">${esc(p.sub_sector)}</span>
+    <span class="pill pill-soft">${esc(p.entity_type)}</span>
+    <span class="pill pill-soft">${esc(p.market)}</span>
+    ${p.is_featured && p.featured_reasons.length ? `<span class="pill pill-feat">重点 · ${esc(p.featured_reasons.join(' / '))}</span>` : ''}
+  `;
+  document.getElementById('drawer-title').textContent = p.name;
+  document.getElementById('drawer-aliases').textContent = (p.aliases || []).length ? '别名：' + p.aliases.join(' / ') : '';
+  document.getElementById('drawer-links').innerHTML = p.canonical_url
+    ? `官网 / 主仓库：<a href="${esc(p.canonical_url)}" target="_blank" rel="noopener">${esc(p.canonical_url)} ↗</a>`
+    : `首次发现：${esc(p.first_seen)} · 最近动态：${esc(p.updated_at)}`;
+  document.getElementById('drawer-oneliner').textContent = p.one_liner || '';
+  document.getElementById('drawer-lead').textContent = p.lead || '';
+  const oq = document.getElementById('drawer-openq');
+  if (p.open_question) { oq.textContent = '待核验：' + p.open_question; oq.hidden = false; } else { oq.hidden = true; }
+
+  const timeline = document.getElementById('drawer-timeline');
+  timeline.innerHTML = (p.signals || []).map(s => {
+    const fTag = s.funding ? ` <span class="pill pill-fund">${esc(s.funding.round || '')} ${esc(s.funding.amount_raw || '')}</span>` : '';
+    const inv = s.funding && (s.funding.investors || []).length ? `（投资方：${esc(s.funding.investors.join('、'))}）` : '';
+    return `<li><b>${esc(s.signal_date)}</b> · ${esc(s.source)} · ${esc(s.signal_type)}${fTag}<br>${esc(s.summary)}${inv} <a href="${esc(s.evidence_url)}" target="_blank" rel="noopener">${esc(s.evidence_label || '原文')} ↗</a></li>`;
+  }).join('');
+
+  syncDrawerControls(pid);
+  drawerWrap.hidden = false;
+}
+
+function syncDrawerControls(pid) {
+  const fb = getFb(pid);
+  const wBtn = document.getElementById('drawer-watch');
+  wBtn.textContent = fb.watched ? '已关注' : '关注';
+  wBtn.setAttribute('aria-pressed', String(fb.watched));
+  wBtn.onclick = () => saveFb(pid, { watched: !getFb(pid).watched });
+
+  const fbBox = document.getElementById('drawer-fb-box');
+  fbBox.hidden = !IS_LOCAL;
+  if (IS_LOCAL) {
+    const fBtn = document.getElementById('drawer-follow');
+    const nBtn = document.getElementById('drawer-noise');
+    const iBtn = document.getElementById('drawer-issue');
+    const noteIn = document.getElementById('drawer-note');
+    fBtn.setAttribute('aria-pressed', String(fb.relevance === 'follow'));
+    nBtn.setAttribute('aria-pressed', String(fb.relevance === 'noise'));
+    iBtn.setAttribute('aria-pressed', String(fb.card_issue));
+    noteIn.value = fb.note || '';
+    fBtn.onclick = () => saveFb(pid, { relevance: getFb(pid).relevance === 'follow' ? '' : 'follow' });
+    nBtn.onclick = () => saveFb(pid, { relevance: getFb(pid).relevance === 'noise' ? '' : 'noise' });
+    iBtn.onclick = () => saveFb(pid, { card_issue: !getFb(pid).card_issue });
+    noteIn.onchange = () => saveFb(pid, { note: noteIn.value.trim() });
+  }
+}
+
+document.getElementById('drawer-close').onclick = () => { state.openPid = ''; drawerWrap.hidden = true; };
+drawerWrap.onclick = e => { if (e.target === drawerWrap) { state.openPid = ''; drawerWrap.hidden = true; } };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    state.openPid = ''; drawerWrap.hidden = true;
+    document.getElementById('add-modal').hidden = true;
+  }
+});
+
+// Funding view
 function countMap(arr, fn) {
   const m = new Map();
-  for (const item of arr) {
-    for (const k of fn(item)) {
-      if (!k) continue;
-      m.set(k, (m.get(k) || 0) + 1);
-    }
-  }
+  for (const item of arr) for (const k of fn(item)) if (k) m.set(k, (m.get(k) || 0) + 1);
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
-
 function renderBars(title, entries) {
   const max = entries.length ? Math.max(...entries.map(e => e[1])) : 1;
   const rows = entries.slice(0, 8).map(([k, v]) => `
@@ -450,15 +738,10 @@ function renderBars(title, entries) {
   `).join('') || '<div class="meta">暂无样本</div>';
   return `<div class="panel"><h3>${esc(title)}</h3>${rows}</div>`;
 }
-
 function renderFunding() {
-  const days = parseInt(document.getElementById('fund-days').value, 10);
-  const dom = document.getElementById('fund-domain').value;
-  const mkt = document.getElementById('fund-market').value;
   const filtered = DATA.funding.events.filter(e =>
-    withinDays(e.signal_date, days) && (!dom || e.domain === dom) && (!mkt || e.market === mkt)
+    withinDays(e.signal_date, state.fdays) && (!state.fdom || e.domain === state.fdom) && (!state.fmkt || e.market === state.fmkt)
   );
-
   document.getElementById('funding-stats').innerHTML =
     renderBars('细分赛道分布', countMap(filtered, e => [e.sub_sector])) +
     renderBars('投资轮次', countMap(filtered, e => [e.round])) +
@@ -469,7 +752,7 @@ function renderFunding() {
   tbody.innerHTML = filtered.map(e => `
     <tr>
       <td>${esc(e.signal_date)}</td>
-      <td><strong>${esc(e.project_name)}</strong></td>
+      <td><button class="link-btn" data-pid="${esc(e.project_id)}">${esc(e.project_name)}</button></td>
       <td>${esc(e.sub_sector)}</td>
       <td>${esc(e.market)}</td>
       <td>${esc(e.round)}</td>
@@ -479,19 +762,33 @@ function renderFunding() {
       <td><a href="${esc(e.evidence_url)}" target="_blank" rel="noopener">${esc(e.source)}</a></td>
     </tr>
   `).join('') || '<tr><td colspan="9" class="meta">当前筛选下暂无融资事件</td></tr>';
+  for (const b of tbody.querySelectorAll('.link-btn')) {
+    b.onclick = () => openDrawer(b.dataset.pid);
+  }
   document.getElementById('fund-count').textContent = filtered.length + ' 笔样本融资';
 }
-for (const id of ['fund-days', 'fund-domain', 'fund-market']) {
-  document.getElementById(id).onchange = renderFunding;
+
+// Watched view
+function renderWatched() {
+  const list = document.getElementById('watched-list');
+  list.innerHTML = '';
+  const items = DATA.projects.filter(p => {
+    const fb = getFb(p.id);
+    return fb.watched || fb.relevance === 'follow';
+  });
+  for (const p of items) list.appendChild(buildCardElement(p));
+  document.getElementById('watched-count').textContent = items.length + ' 家公司';
+  document.getElementById('watched-empty').hidden = items.length !== 0;
 }
 
+// Sources view
 function renderSources() {
   document.getElementById('llm-stats').innerHTML = (DATA.llm_summary || []).map(r => `
     <div class="panel">
       <h3>LLM · ${esc(r.stage)} (${esc(r.model)})</h3>
-      <div style="font-size:13px;color:var(--ink-body)">调用 ${r.calls} 次 · 处理 ${r.items} 条</div>
-      <div style="font-size:13px;color:var(--muted)">Input ${r.input_tokens.toLocaleString()} · Output ${r.output_tokens.toLocaleString()}</div>
-      <div style="font-size:12px;color:var(--faint)">耗时 ${(r.duration_ms / 1000).toFixed(1)}s</div>
+      <div class="meta">调用 ${r.calls} 次 · 处理 ${r.items} 条</div>
+      <div class="meta">Input ${r.input_tokens.toLocaleString()} · Output ${r.output_tokens.toLocaleString()}</div>
+      <div class="meta">耗时 ${(r.duration_ms / 1000).toFixed(1)}s</div>
     </div>
   `).join('') || '<div class="panel"><h3>LLM 运行记录</h3><div class="meta">尚无记录</div></div>';
 
@@ -505,14 +802,57 @@ function renderSources() {
       <td>${s.kept}</td>
       <td>${s.dropped}</td>
       <td>${s.enriched_projects}</td>
-      <td style="color:var(--muted)">${esc(s.last_error || '—')}</td>
+      <td class="meta">${esc(s.last_error || '—')}</td>
     </tr>
   `).join('');
 }
 
-renderRadar();
-renderFunding();
-renderSources();
+function renderAll() {
+  renderRadar();
+  if (activeView === 'funding') renderFunding();
+  if (activeView === 'watched') renderWatched();
+  if (activeView === 'sources') renderSources();
+  if (state.openPid && !drawerWrap.hidden) syncDrawerControls(state.openPid);
+}
+
+// Local add modal & export backup
+const addModal = document.getElementById('add-modal');
+document.getElementById('open-add').onclick = () => {
+  document.getElementById('add-status').textContent = '';
+  addModal.hidden = false;
+  document.getElementById('add-url-input').focus();
+};
+document.getElementById('add-close').onclick = () => { addModal.hidden = true; };
+document.getElementById('add-submit').onclick = async () => {
+  const url = document.getElementById('add-url-input').value.trim();
+  const src = document.getElementById('add-src-input').value.trim() || '手动收录';
+  const st = document.getElementById('add-status');
+  if (!url) { st.textContent = '请先输入链接'; return; }
+  st.textContent = '抓取与提炼中，请稍候…';
+  try {
+    const res = await fetch('/api/add', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url, source: src }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '收录失败');
+    st.textContent = `已入库：${data.name}，正在刷新…`;
+    location.reload();
+  } catch (err) {
+    st.textContent = '失败：' + err.message;
+  }
+};
+document.getElementById('export-fb').onclick = () => {
+  const rows = DATA.projects.map(p => ({ project_id: p.id, ...getFb(p.id) })).filter(r => r.watched || r.is_read || r.relevance || r.card_issue || r.note);
+  const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'radar-feedback.json';
+  a.click();
+};
+
+renderAll();
 </script>
 </body>
 </html>

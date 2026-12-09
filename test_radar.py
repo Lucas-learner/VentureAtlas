@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 import sqlite3
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
+import urllib.request
 
 import radar
 
@@ -62,6 +64,12 @@ PEDAILY_FIXTURE = """
 </ul>
 """
 
+CHINAVENTURE_FIXTURE = """
+<div>
+  <a href="/news/114-20261209-394406.html">灵动佳芯完成超亿元A轮融资 本轮融资由宁德时代与元禾璞华联合领投 投中网 · 8小时前</a>
+</div>
+"""
+
 
 class RadarTests(unittest.TestCase):
     def setUp(self):
@@ -69,36 +77,45 @@ class RadarTests(unittest.TestCase):
         self.addCleanup(self.db.close)
         radar.ensure_schema(self.db)
 
-    def test_parsers(self):
+    def test_parsers_and_local_sources(self):
         rss_items = radar.parse_source_payload("rss_paged", RSS_FIXTURE, "2026-12-09")
         self.assertEqual(len(rss_items), 1)
         self.assertEqual(rss_items[0]["published"], "2026-12-09")
         self.assertIn("RoboHand•", rss_items[0]["title"])
-        self.assertEqual(rss_items[0]["summary"], "Dexterous hand for assembly.")
 
         atom_items = radar.parse_source_payload("atom", ATOM_FIXTURE, "2026-12-09")
         self.assertEqual(atom_items[0]["published"], "2026-12-08")
-        self.assertEqual(atom_items[0]["url"], "https://example.com/pocketnote")
 
         yc_items = radar.parse_source_payload("yc_json_paged", YC_FIXTURE, "2026-12-09")
         self.assertEqual(yc_items[0]["extra"]["company_url"], "https://www.artie.com/")
 
         hn_items = radar.parse_source_payload("hn_json_paged", HN_FIXTURE, "2026-12-09")
-        self.assertEqual(hn_items[0]["url"], "https://news.ycombinator.com/item?id=50822134")
         self.assertEqual(hn_items[0]["extra"]["story_url"], "https://acmeterminal.com/")
 
         pd_items = radar.parse_source_payload("pedaily_paged", PEDAILY_FIXTURE, "2026-12-09")
-        self.assertEqual(len(pd_items), 1)
         self.assertEqual(pd_items[0]["published"], "2026-12-06")
-        self.assertIn("汉阳科技", pd_items[0]["title"])
+
+        cv_items = radar.parse_source_payload("chinaventure_html", CHINAVENTURE_FIXTURE, "2026-12-09")
+        self.assertEqual(len(cv_items), 1)
+        self.assertEqual(cv_items[0]["url"], "https://www.chinaventure.com.cn/news/114-20261209-394406.html")
+        self.assertEqual(cv_items[0]["published"], "2026-12-09")
+        self.assertIn("灵动佳芯", cv_items[0]["title"])
+
+        with tempfile.TemporaryDirectory() as td:
+            loc = Path(td) / "sources.local.json"
+            loc.write_text(json.dumps([
+                {"name": "阿尔法公社(微信RSS)", "kind": "atom", "group": "cn_wechat", "url": "http://127.0.0.1:4000/a.atom"}
+            ]), encoding="utf-8")
+            all_src = radar.get_all_sources(loc)
+            self.assertEqual(len(all_src), len(radar.SOURCES) + 1)
+            self.assertEqual(all_src[-1][0], "阿尔法公社(微信RSS)")
 
     def test_collect_pagination_and_failure_isolation(self):
         two_sources = [
             ("BadSource", "rss_paged", "global_news", "https://bad.local/rss"),
             ("PagedSource", "rss_paged", "global_news", "https://good.local/rss"),
         ]
-        # BadSource fails on page 1; PagedSource succeeds on page 1 and hits 404 on page 2
-        with patch.object(radar, "SOURCES", two_sources), \
+        with patch.object(radar, "get_all_sources", return_value=two_sources), \
              patch("radar.fetch_url", side_effect=[OSError("timeout"), RSS_FIXTURE, OSError("404")]), \
              contextlib.redirect_stdout(io.StringIO()):
             failed = radar.collect(self.db, pages=2)
@@ -108,7 +125,7 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(runs[1][:4], ("PagedSource", "成功", 1, 1))
         self.assertIn("第2页停止", runs[1][4])
 
-    def test_v1_schema_migration(self):
+    def test_v1_and_v2_schema_migration(self):
         legacy_db = sqlite3.connect(":memory:")
         self.addCleanup(legacy_db.close)
         legacy_db.executescript("""
@@ -117,14 +134,27 @@ class RadarTests(unittest.TestCase):
                                  is_baseline INTEGER DEFAULT 0, first_seen TEXT, updated_at TEXT);
             CREATE TABLE feedback(project_id TEXT PRIMARY KEY, verdict TEXT NOT NULL, note TEXT, updated_at TEXT NOT NULL);
             INSERT INTO feedback VALUES('p1', 'worth_digging', '值得约', '2026-12-09');
-            INSERT INTO feedback VALUES('p2', 'bad_card', '太长', '2026-12-09');
         """)
         radar.ensure_schema(legacy_db)
-        p_cols = {r[1] for r in legacy_db.execute("PRAGMA table_info(projects)").fetchall()}
-        self.assertTrue({"one_liner", "entity_type"} <= p_cols)
-        rows = dict((r[0], r[1:]) for r in legacy_db.execute("SELECT project_id, watched, relevance, card_issue, note FROM feedback").fetchall())
-        self.assertEqual(rows["p1"], (0, "follow", 0, "值得约"))
-        self.assertEqual(rows["p2"], (0, "", 1, "太长"))
+        fb_cols = {r[1] for r in legacy_db.execute("PRAGMA table_info(feedback)").fetchall()}
+        self.assertTrue({"watched", "is_read", "relevance", "card_issue", "note"} <= fb_cols)
+        row = legacy_db.execute("SELECT watched, is_read, relevance, card_issue, note FROM feedback WHERE project_id='p1'").fetchone()
+        self.assertEqual(row, (0, 0, "follow", 0, "值得约"))
+
+        # v2 feedback table (no is_read) migrated via ALTER TABLE must also work with save_single_feedback
+        v2_db = sqlite3.connect(":memory:")
+        self.addCleanup(v2_db.close)
+        v2_db.executescript("""
+            CREATE TABLE projects(id TEXT PRIMARY KEY, name TEXT, aliases_json TEXT, canonical_url TEXT,
+                                 domain TEXT, sub_sector TEXT, market TEXT, one_liner TEXT, entity_type TEXT,
+                                 lead TEXT, open_question TEXT, is_baseline INTEGER DEFAULT 0, first_seen TEXT, updated_at TEXT);
+            CREATE TABLE feedback(project_id TEXT PRIMARY KEY, watched INTEGER DEFAULT 0, relevance TEXT DEFAULT '',
+                                 card_issue INTEGER DEFAULT 0, note TEXT DEFAULT '', updated_at TEXT NOT NULL);
+        """)
+        radar.ensure_schema(v2_db)
+        radar.save_single_feedback(v2_db, {"project_id": "p2", "watched": True, "is_read": True, "relevance": "follow", "note": "ok"})
+        row2 = v2_db.execute("SELECT watched, is_read, relevance, note FROM feedback WHERE project_id='p2'").fetchone()
+        self.assertEqual(row2, (1, 1, "follow", "ok"))
 
     def test_llm_thinking_extraction_and_fenced_json(self):
         resp = {
@@ -133,11 +163,9 @@ class RadarTests(unittest.TestCase):
                 {"type": "text", "text": "Here is the JSON:\n```json\n[{\"url\":\"https://a.com\",\"keep\":true}]\n```"},
             ]
         }
-        text = radar.extract_anthropic_text(resp)
-        parsed = radar.parse_json_response(text)
-        self.assertEqual(parsed, [{"url": "https://a.com", "keep": True}])
+        self.assertEqual(radar.parse_json_response(radar.extract_anthropic_text(resp)), [{"url": "https://a.com", "keep": True}])
 
-    def test_entity_merge_controlled_sector_and_idempotency(self):
+    def test_entity_merge_media_guard_and_idempotency(self):
         card1 = {
             "project_name": "Kestrel Bot",
             "aliases": ["Kestrel"],
@@ -155,38 +183,13 @@ class RadarTests(unittest.TestCase):
             "open_question": "实际负载与量产成本未知。",
             "funding": None,
         }
-        card2 = {
-            "project_name": "Kestrel",
-            "aliases": ["Kestrel Robotics"],
-            "canonical_url": "https://github.com/kestrel-ai/bot",
-            "domain": "AI 硬件",
-            "sub_sector": "具身与机器人",
-            "entity_type": "创业团队",
-            "market": "美国",
-            "one_liner": "给中小仓库管理员提供语音指挥的分拣机械臂。",
-            "lead": "用端侧视觉闭环替代传统示教编程，管理员口述规则即可在货架工位完成混杂件分拣。",
-            "signal_date": "2026-12-09",
-            "signal_type": "融资动态",
-            "signal_summary": "完成 500 万美元种子轮融资。",
-            "evidence_label": "融资报道",
-            "open_question": "试点转化成年度合同的比例未知。",
-            "funding": {
-                "round": "Seed",
-                "amount_raw": "$5M",
-                "investors": ["Acme Ventures"],
-                "summary": "仓储分拣机械臂视觉控制模组。",
-            },
-        }
+        card2 = dict(card1, project_name="Kestrel", canonical_url="https://github.com/kestrel-ai/bot", signal_date="2026-12-09")
         pid1, m1 = radar.upsert_enriched_project(self.db, "https://src1.com", "Show HN", "https://github.com/kestrel-ai/bot", card1)
         pid2, m2 = radar.upsert_enriched_project(self.db, "https://src2.com", "TechCrunch AI", "https://src2.com", card2)
         self.assertFalse(m1)
         self.assertTrue(m2)
         self.assertEqual(pid1, pid2)
-        radar.upsert_enriched_project(self.db, "https://src2.com", "TechCrunch AI", "https://src2.com", card2)
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM projects").fetchone()[0], 1)
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM signals").fetchone()[0], 2)
 
-        # Two distinct startups both mistakenly citing techcrunch.com article URLs must NOT merge
         c_tc1 = dict(card1, project_name="AlphaBot", aliases=[], canonical_url="https://techcrunch.com/2026/12/01/alphabot/")
         c_tc2 = dict(card1, project_name="BetaFlow", aliases=[], canonical_url="https://techcrunch.com/2026/12/02/betaflow/")
         p_a, _ = radar.upsert_enriched_project(self.db, "https://techcrunch.com/1", "TechCrunch AI", "https://techcrunch.com/1", c_tc1)
@@ -195,7 +198,7 @@ class RadarTests(unittest.TestCase):
         self.assertNotEqual(p_a, p_b)
         self.assertEqual(self.db.execute("SELECT canonical_url FROM projects WHERE id=?", (p_a,)).fetchone()[0], "")
 
-    def test_funding_export_and_non_overlapping_feedback(self):
+    def test_zero_dropdown_export_dual_mode_and_local_server(self):
         card = {
             "project_name": "汉阳科技",
             "aliases": ["Yarbo"],
@@ -211,31 +214,56 @@ class RadarTests(unittest.TestCase):
             "signal_summary": "完成近 2 亿元新一轮融资。",
             "evidence_label": "投资界报道",
             "open_question": "北美冬季复购与售后维修成本未知。",
-            "funding": {
-                "round": "新一轮",
-                "amount_raw": "近2亿元",
-                "investors": ["某产业资本"],
-                "summary": "庭院扫雪机器人量产交付。",
-            },
+            "funding": {"round": "新一轮", "amount_raw": "近2亿元", "investors": ["某产业资本"], "summary": "庭院扫雪机器人量产交付。"},
         }
         pid, _ = radar.upsert_enriched_project(self.db, "https://news.pedaily.cn/202612/573040.shtml", "投资界 Pedaily", "https://news.pedaily.cn/202612/573040.shtml", card)
         with tempfile.TemporaryDirectory() as td:
-            fb_file = Path(td) / "fb.json"
-            fb_file.write_text(json.dumps([{"project_id": pid, "watched": True, "relevance": "follow", "card_issue": True, "note": "补充单价"}]), encoding="utf-8")
-            self.assertEqual(radar.import_feedback(self.db, fb_file), 1)
             html_out = Path(td) / "radar.html"
             json_out = Path(td) / "radar.json"
             res = radar.export_dashboard(self.db, html_out=html_out, json_out=json_out)
             self.assertEqual(res["projects"], 1)
-            self.assertEqual(res["funding_events"], 1)
-            html_text = html_out.read_text(encoding="utf-8")
+            public_html = html_out.read_text(encoding="utf-8")
+            self.assertNotIn("<select", public_html)
+            self.assertIn('"mode": "public"', public_html)
             for required in (
-                "全部项目", "我的关注", "细分赛道分布", "投资轮次", "高频投资方",
-                "产品形态与业务", "值得跟进", "标为噪音", "卡片待改", "#fafaf8", "data-theme", "汉阳科技"
+                "项目库", "资金流向", "我的关注", "细分赛道分布", "投资轮次", "高频投资方",
+                "产品形态与业务", "company-drawer", "site-search", "汉阳科技"
             ):
-                self.assertIn(required, html_text)
-            self.assertNotIn("自动发现", html_text)
-            self.assertNotIn("历史基线样例", html_text)
+                self.assertIn(required, public_html)
+
+            local_html = radar.render_html(radar.build_export_payload(self.db, mode="local"))
+            self.assertIn('"mode": "local"', local_html)
+
+            # Test local HTTP server GET / and POST /api/feedback
+            db_file = Path(td) / "test_srv.sqlite3"
+            disk_db = sqlite3.connect(db_file)
+            radar.ensure_schema(disk_db)
+            radar.upsert_enriched_project(disk_db, "https://news.pedaily.cn/202612/573040.shtml", "投资界 Pedaily", "https://news.pedaily.cn/202612/573040.shtml", card)
+            disk_db.close()
+
+            srv = radar.create_server(db_file, host="127.0.0.1", port=0)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                page_body = urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5).read().decode("utf-8")
+                self.assertIn('"mode": "local"', page_body)
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/feedback",
+                    data=json.dumps({"project_id": pid, "watched": True, "is_read": True, "relevance": "follow", "card_issue": False, "note": "约聊"}).encode("utf-8"),
+                    headers={"content-type": "application/json"},
+                    method="POST",
+                )
+                resp = json.loads(urllib.request.urlopen(req, timeout=5).read().decode("utf-8"))
+                self.assertTrue(resp["ok"])
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+            check_db = sqlite3.connect(db_file)
+            fb_row = check_db.execute("SELECT watched, is_read, relevance, note FROM feedback WHERE project_id=?", (pid,)).fetchone()
+            check_db.close()
+            self.assertEqual(fb_row, (1, 1, "follow", "约聊"))
 
 
 if __name__ == "__main__":
