@@ -177,7 +177,7 @@ class RadarTests(unittest.TestCase):
                 cfg_screen = radar.resolve_llm_config("screen")
                 cfg_memo = radar.resolve_llm_config("memo")
                 self.assertEqual((cfg_screen["provider"], cfg_screen["protocol"], cfg_screen["model"]),
-                                 ("deepseek", "openai", "deepseek-chat"))
+                                 ("deepseek", "openai", "deepseek-flash"))
                 self.assertEqual(cfg_screen["endpoint"], "https://api.deepseek.com/chat/completions")
                 self.assertEqual(cfg_memo["model"], "deepseek-reasoner")
 
@@ -189,7 +189,7 @@ class RadarTests(unittest.TestCase):
                 with patch("subprocess.run", return_value=fake_proc):
                     parsed, meta = radar._call_llm_http("digest", "sys", "usr", items_count=3)
                 self.assertEqual(parsed, {"summary": "本期聚焦具身智能。"})
-                self.assertEqual((meta["input_tokens"], meta["output_tokens"], meta["model"]), (120, 35, "deepseek-chat"))
+                self.assertEqual((meta["input_tokens"], meta["output_tokens"], meta["model"]), (120, 35, "deepseek-flash"))
 
             # Anthropic fallback when DEEPSEEK_API_KEY is absent
             with patch.dict(os.environ, clean_env, clear=True):

@@ -698,7 +698,7 @@ def resolve_llm_config(stage="enrich"):
             "provider": "deepseek",
             "endpoint": endpoint,
             "api_key": ds_key,
-            "model": override_model or "deepseek-chat",
+            "model": override_model or "deepseek-flash",
         }
     if provider == "openai":
         if not oa_key:
@@ -1443,7 +1443,7 @@ def generate_digests(db, period="all", use_llm=True, limit_periods=6):
                         "highlights": [{"name": h["name"], "domain": h["domain"], "sub_sector": h["sub_sector"], "one_liner": h["one_liner"]} for h in highlights],
                         "funding": [{"name": e["project_name"], "sub_sector": e["sub_sector"], "round": e["round"], "amount": e["amount_raw"]} for e in period_funding[:8]],
                     }
-                    llm_res = call_llm(db, "digest", DIGEST_SYSTEM, json.dumps(brief_input, ensure_ascii=False), items_count=len(items), max_tokens=1024)
+                    llm_res = call_llm(db, "digest", DIGEST_SYSTEM, json.dumps(brief_input, ensure_ascii=False), items_count=len(items), max_tokens=4096)
                     if isinstance(llm_res, dict) and (llm_res.get("summary") or "").strip():
                         summary = llm_res["summary"].strip()
                 except Exception:
@@ -1518,7 +1518,7 @@ def generate_memo(db, project_id):
         ],
         "official_page_excerpt": extra_ctx[:2600] if extra_ctx else "",
     }
-    res = call_llm(db, "memo", MEMO_SYSTEM, json.dumps(prompt_payload, ensure_ascii=False), items_count=1, max_tokens=2048)
+    res = call_llm(db, "memo", MEMO_SYSTEM, json.dumps(prompt_payload, ensure_ascii=False), items_count=1, max_tokens=4096)
     qs = [q.strip() for q in (res.get("interview_questions") or []) if isinstance(q, str) and q.strip()][:5]
     lines = [
         f"# {name} · 1 页初筛备忘录",

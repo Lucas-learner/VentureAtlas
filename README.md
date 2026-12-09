@@ -18,7 +18,7 @@
 cp .env.example .env
 ```
 
-`radar.py` 启动时会自动读取 `.env`。默认当存在 `DEEPSEEK_API_KEY` 时优先走 DeepSeek OpenAI 兼容接口（`https://api.deepseek.com/chat/completions`，默认模型 `deepseek-chat`），也支持通过 `ATLAS_SCREEN_MODEL` / `ATLAS_ENRICH_MODEL` / `ATLAS_DIGEST_MODEL` / `ATLAS_MEMO_MODEL` 分阶段指定模型，或无缝回退 Anthropic 兼容端点。
+`radar.py` 启动时会自动读取 `.env`。默认当存在 `DEEPSEEK_API_KEY` 时优先走 DeepSeek OpenAI 兼容接口（`https://api.deepseek.com/chat/completions`，默认模型 `deepseek-flash`），也支持通过 `ATLAS_SCREEN_MODEL` / `ATLAS_ENRICH_MODEL` / `ATLAS_DIGEST_MODEL` / `ATLAS_MEMO_MODEL` 分阶段指定模型，或无缝回退 Anthropic 兼容端点。
 
 ## 自动化流水线与每日脚本
 
