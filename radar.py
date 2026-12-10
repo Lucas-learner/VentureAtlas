@@ -2914,7 +2914,7 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .nav-item:hover { color: var(--ink); background: var(--nav-hover); }
 .nav-item:hover svg, .nav-item.active svg { opacity: 1; }
 .nav-item.active { color: var(--ink); background: var(--nav-active); font-weight: 600; }
-.sidebar-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.sidebar-foot { margin-top: auto; padding-top: 8px; display: grid; gap: 4px; }
 .sidebar-dock { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 34px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); width: 100%; overflow: hidden; }
 .sidebar-icons { display: flex; align-items: center; gap: 1px; flex-shrink: 0; }
 .icon-btn {
@@ -2932,6 +2932,11 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .auth-avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .auth-user-email { font-size: 12px; color: var(--ink-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .theme-chip { display: inline-flex; align-items: center; gap: 5px; }
+.src-list-wrap { display: grid; gap: 20px; max-width: 720px; }
+.src-cat-head { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.src-cat-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.src-cat-item { padding: 8px 2px; font-size: 13.5px; color: var(--ink-body); border-bottom: 1px solid var(--line); }
+.src-cat-item:last-child { border-bottom: 0; }
 .nav-quiet { display: flex; align-items: center; justify-content: space-between; border: 0; background: transparent; padding: 6px 10px; font-size: 12.5px; color: var(--muted); border-radius: 7px; text-align: left; }
 .nav-quiet:hover { color: var(--ink); background: var(--nav-hover); }
 .nav-quiet.active { color: var(--ink); background: var(--nav-active); font-weight: 550; }
@@ -3423,7 +3428,7 @@ tr:last-child td { border-bottom: 0; }
         <h1 id="sources-title">收录信源</h1>
         <span id="gen-time" class="meta"></span>
       </div>
-      <div id="sources-public-grid" class="grid" hidden></div>
+      <div id="sources-public-grid" class="src-list-wrap" hidden></div>
       <div class="grid" id="llm-stats" hidden></div>
       <div id="sources-local-table" class="table-wrap" hidden>
         <table>
@@ -4043,9 +4048,6 @@ if (openFbBtn && fbModal) {
 }
 
 document.getElementById('gen-time').textContent = '每日 08:30 更新 · 最近更新 ' + DATA.generated_at.slice(0, 16).replace('T', ' ');
-if (!IS_LOCAL && (DATA.sources || []).length) {
-  document.getElementById('nav-sources-label').textContent = `${DATA.sources.length} 个收录信源`;
-}
 if (IS_LOCAL && (DATA.sources || []).some(s => s.last_status === '失败')) {
   document.getElementById('src-err-dot').hidden = false;
 }
@@ -4969,26 +4971,23 @@ function renderSources() {
     localTable.hidden = true;
     pubGrid.hidden = false;
     const groupMeta = [
-      { key: 'global_news', label: '海外创投媒体' },
-      { key: 'launch', label: '产品与发布社区', extraKeys: ['hardware'] },
-      { key: 'cn_news', label: '中文一级市场与科技媒体', extraKeys: ['cn_vc'] },
+      { key: 'global_news', label: '海外科技与创投媒体', extraKeys: ['global_funding'] },
+      { key: 'launch', label: '产品发布与开源社区' },
+      { key: 'hardware', label: 'AI 硬件与机器人' },
+      { key: 'cn_vc', label: '中文一级市场与创投' },
+      { key: 'cn_tech', label: '中文科技媒体', extraKeys: ['cn_news'] },
       { key: 'cn_wechat', label: '微信公众号（精选）' },
     ];
     const allSrc = DATA.sources || [];
-    const cardsHtml = [];
+    const sectionsHtml = [];
     for (const gm of groupMeta) {
       const keys = new Set([gm.key, ...(gm.extraKeys || [])]);
       const items = allSrc.filter(s => keys.has(s.group));
       if (!items.length) continue;
-      const rows = items.map(s => `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:13px;color:var(--ink-body)">
-          <span>${esc(s.source)}</span>
-          ${s.enriched_projects ? `<span class="meta">已收录 ${s.enriched_projects} 家</span>` : ''}
-        </div>
-      `).join('');
-      cardsHtml.push(`<div class="panel"><h3>${esc(gm.label)}</h3>${rows}</div>`);
+      const rows = items.map(s => `<li class="src-cat-item">${esc(s.source)}</li>`).join('');
+      sectionsHtml.push(`<div><div class="src-cat-head">${esc(gm.label)}</div><ul class="src-cat-list">${rows}</ul></div>`);
     }
-    pubGrid.innerHTML = cardsHtml.join('') || '<div class="panel"><h3>收录信源</h3><div class="meta">暂无公开信源</div></div>';
+    pubGrid.innerHTML = sectionsHtml.join('') || '<div class="empty">暂无公开信源</div>';
     return;
   }
 
