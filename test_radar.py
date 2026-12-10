@@ -320,7 +320,7 @@ class RadarTests(unittest.TestCase):
             self.assertEqual(radar._period_label("week", "2026-W01"), "2025年12月29日–2026年1月4日")
             self.assertEqual(radar._period_label("month", "2026-12"), "2026年12月")
 
-            digests = radar.generate_digests(self.db, period="all", use_llm=False)
+            digests = radar.generate_digests(self.db, period="all", use_llm=False, include_incomplete=True)
             self.assertEqual({d["period_type"] for d in digests}, {"day", "week", "month"})
             payload_with_digest = radar.build_export_payload(self.db, mode="public")
             self.assertEqual(len(payload_with_digest["digests"]["week"]), 1)
@@ -569,7 +569,7 @@ class RadarTests(unittest.TestCase):
             "funding": {"round": "天使轮", "amount_raw": "数千万元", "investors": ["某基金"], "summary": "柔性装配机械臂"},
         }
         radar.upsert_enriched_project(self.db, "https://mp.weixin.qq.com/s/test", "硬氪", "https://mp.weixin.qq.com/s/test", card)
-        radar.generate_digests(self.db, period="all", use_llm=False)
+        radar.generate_digests(self.db, period="all", use_llm=False, include_incomplete=True)
 
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)
@@ -612,6 +612,8 @@ class RadarTests(unittest.TestCase):
             self.assertNotIn("<select", html_txt)
             self.assertIn("view-agent", html_txt)
             self.assertIn("把投迹接进你的 AI", html_txt)
+            self.assertIn("investor-profile", html_txt)
+            self.assertIn("openInvestor", html_txt)
             self.assertIn('"_data_url": "/api/latest.json"', html_txt)
             standalone_txt = html_out.read_text(encoding="utf-8")
             self.assertNotIn('"_data_url"', standalone_txt)
@@ -654,6 +656,18 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(len(first), 1)
         second = radar.generate_digests(self.db, period="month", use_llm=False, limit_periods=12, skip_existing=True)
         self.assertEqual(second, [])
+
+        # Verify incomplete current month is skipped by default and cleaned up
+        cur_day = radar.today_str()
+        cur_card = dict(card, project_name="CurMonthCo", canonical_url="https://cur.local", signal_date=cur_day)
+        radar.upsert_enriched_project(self.db, "https://tc.local/cur", "TechCrunch AI", "https://tc.local/cur", cur_card)
+        radar.generate_digests(self.db, period="month", use_llm=False, limit_periods=12, include_incomplete=True)
+        keys_with_cur = [r[0] for r in self.db.execute("SELECT period_key FROM digests WHERE period_type='month'").fetchall()]
+        self.assertIn(cur_day[:7], keys_with_cur)
+        radar.generate_digests(self.db, period="month", use_llm=False, limit_periods=12, skip_existing=True)
+        keys_completed = [r[0] for r in self.db.execute("SELECT period_key FROM digests WHERE period_type='month'").fetchall()]
+        self.assertNotIn(cur_day[:7], keys_completed)
+        self.assertIn("2026-05", keys_completed)
 
 
 if __name__ == "__main__":

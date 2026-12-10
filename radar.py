@@ -1962,12 +1962,13 @@ def _sanitize_digest_sections(raw_llm, items, period_funding, fallback):
     }
 
 
-def generate_digests(db, period="all", use_llm=True, limit_periods=6, skip_existing=False):
+def generate_digests(db, period="all", use_llm=True, limit_periods=6, skip_existing=False, include_incomplete=False):
     """Build daily/weekly/monthly digests from projects and signals with graceful deterministic fallback."""
     payload = build_export_payload(db, mode="local")
     projects = payload["projects"]
     period_types = ["day", "week", "month"] if period == "all" else [period]
     ts = now_iso()
+    cur_month = today_str()[:7]
     generated = []
 
     for ptype in period_types:
@@ -1988,6 +1989,10 @@ def generate_digests(db, period="all", use_llm=True, limit_periods=6, skip_exist
                 grouped[k].append(p)
 
         sorted_keys = sorted(grouped.keys(), reverse=True)
+        if ptype == "month" and not include_incomplete:
+            sorted_keys = [k for k in sorted_keys if k < cur_month]
+            with db:
+                db.execute("DELETE FROM digests WHERE period_type='month' AND period_key >= ?", (cur_month,))
         for idx_k, pkey in enumerate(sorted_keys[:limit_periods]):
             if skip_existing:
                 existing = db.execute(
@@ -2611,6 +2616,16 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 }
 .chip:hover { color: var(--ink); background: var(--surface-soft); }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.bar-label-btn { border: 0; background: transparent; padding: 0; text-align: left; font: inherit; color: var(--ink-body); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-label-btn:hover, .bar-label-btn.active { color: var(--accent); font-weight: 600; text-decoration: underline; }
+.inv-link { border: 0; background: transparent; padding: 0; font: inherit; color: var(--ink-body); cursor: pointer; text-align: left; }
+.inv-link:hover { color: var(--accent); text-decoration: underline; }
+.pill-btn { cursor: pointer; font: inherit; }
+.pill-btn:hover { border-color: var(--accent); color: var(--accent); }
+.investor-card { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 14px; }
+.investor-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.investor-card-title { font-size: 16px; font-weight: 650; }
+.investor-card-rows { display: grid; gap: 7px; font-size: 12.5px; }
 .sub-bar {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
   max-width: 860px; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 18px;
@@ -2898,7 +2913,12 @@ tr:last-child td { border-bottom: 0; }
         <input id="f-to" type="date">
         <button id="f-date-clear" class="btn-xs">重置</button>
       </div>
+      <div class="sub-bar" style="margin-bottom:10px;max-width:860px">
+        <input id="fund-inv-q" type="search" placeholder="按投资方检索出手记录（如 红杉 / Sequoia / 奇绩）" style="max-width:340px;width:100%;height:34px;border-radius:999px;padding:0 14px;font-size:12.5px;border:1px solid var(--line-strong);background:var(--surface);outline:none">
+        <span class="meta">点击下方任意投资方名称可查看该机构出手画像与联合投资人</span>
+      </div>
       <div class="grid" id="funding-stats"></div>
+      <div id="investor-profile" class="investor-card" hidden></div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>日期</th><th>公司</th><th>细分赛道</th><th>市场</th><th>轮次</th><th>原文金额</th><th>投资方</th><th>产品形态与业务</th><th>来源</th></tr></thead>
@@ -3314,7 +3334,7 @@ const state = {
   sectors: new Set(),
   days: String(prefs.defaultDays), from: '', to: '',
   sourceTag: '',
-  fdays: String(prefs.defaultDays), ffrom: '', fto: '', fdom: '', fmkt: '',
+  fdays: String(prefs.defaultDays), ffrom: '', fto: '', fdom: '', fmkt: '', finv: '', finvQ: '',
   openPid: '', ptype: 'week', pkey: '',
 };
 
@@ -3780,34 +3800,136 @@ function renderBars(title, entries) {
   `).join('') || '<div class="meta">暂无样本</div>';
   return `<div class="panel"><h3>${esc(title)}</h3>${rows}</div>`;
 }
+function openInvestor(name) {
+  const clean = (name || '').trim();
+  if (!clean) return;
+  state.finv = clean;
+  state.finvQ = '';
+  state.fdays = '0';
+  state.ffrom = '';
+  state.fto = '';
+  const qEl = document.getElementById('fund-inv-q');
+  if (qEl) qEl.value = '';
+  syncFundingChips();
+  switchView('funding', { keepHash: true });
+  try { history.replaceState(null, '', '#investor=' + encodeURIComponent(clean)); } catch {}
+  renderFunding();
+  const prof = document.getElementById('investor-profile');
+  if (prof && !prof.hidden) prof.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+const fundInvInput = document.getElementById('fund-inv-q');
+if (fundInvInput) {
+  fundInvInput.oninput = () => {
+    state.finvQ = fundInvInput.value.trim().toLowerCase();
+    if (state.finvQ) state.finv = '';
+    renderFunding();
+  };
+}
+
 function renderFunding() {
-  const filtered = DATA.funding.events.filter(e =>
+  const base = DATA.funding.events.filter(e =>
     matchesDateFilter(e.signal_date, state.fdays, state.ffrom, state.fto) && (!state.fdom || e.domain === state.fdom) && (!state.fmkt || e.market === state.fmkt)
   );
-  document.getElementById('funding-stats').innerHTML =
-    renderBars('细分赛道分布', countMap(filtered, e => [e.sub_sector])) +
-    renderBars('投资轮次', countMap(filtered, e => [e.round])) +
-    renderBars('高频投资方', countMap(filtered, e => e.investors || [])) +
-    renderBars('市场分布', countMap(filtered, e => [e.market]));
+  const invEntries = countMap(base, e => (e.investors || []).filter(x => x && x !== '未披露'));
+  const invMax = invEntries.length ? invEntries[0][1] : 1;
+  const invRows = invEntries.slice(0, 8).map(([k, v]) => `
+    <div class="bar-row">
+      <button class="bar-label-btn${state.finv === k ? ' active' : ''}" data-inv="${esc(k)}" title="查看 ${esc(k)} 全部出手">${esc(k)}</button>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(v/invMax*100)}%"></div></div>
+      <strong>${v}</strong>
+    </div>
+  `).join('') || '<div class="meta">暂无样本</div>';
+  const invPanel = `<div class="panel"><h3>高频投资方（可点击看画像）</h3>${invRows}</div>`;
+
+  const statsEl = document.getElementById('funding-stats');
+  statsEl.innerHTML =
+    renderBars('细分赛道分布', countMap(base, e => [e.sub_sector])) +
+    renderBars('投资轮次', countMap(base, e => [e.round])) +
+    invPanel +
+    renderBars('市场分布', countMap(base, e => [e.market]));
+  for (const b of statsEl.querySelectorAll('[data-inv]')) {
+    b.onclick = () => {
+      state.finv = state.finv === b.dataset.inv ? '' : b.dataset.inv;
+      state.finvQ = '';
+      if (fundInvInput) fundInvInput.value = '';
+      if (state.finv) {
+        try { history.replaceState(null, '', '#investor=' + encodeURIComponent(state.finv)); } catch {}
+      } else {
+        try { history.replaceState(null, '', '#view=funding'); } catch {}
+      }
+      renderFunding();
+    };
+  }
+
+  let filtered = base;
+  if (state.finv) {
+    filtered = base.filter(e => (e.investors || []).includes(state.finv));
+  } else if (state.finvQ) {
+    filtered = base.filter(e => (e.investors || []).some(inv => inv.toLowerCase().includes(state.finvQ)));
+  }
+
+  const profEl = document.getElementById('investor-profile');
+  if (state.finv) {
+    const dates = filtered.map(e => e.signal_date).filter(Boolean).sort();
+    const span = dates.length > 1 ? `${dates[0]} ～ ${dates[dates.length - 1]}` : (dates[0] || '暂无');
+    const secTop = countMap(filtered, e => [e.sub_sector]).slice(0, 5);
+    const rndTop = countMap(filtered, e => [e.round]).slice(0, 5);
+    const coTop = countMap(filtered, e => (e.investors || []).filter(x => x && x !== '未披露' && x !== state.finv)).slice(0, 6);
+    profEl.innerHTML = `
+      <div class="investor-card-head">
+        <div>
+          <span class="investor-card-title">${esc(state.finv)}</span>
+          <span class="meta" style="margin-left:8px">当前窗口共出手 <strong>${filtered.length}</strong> 笔 · 时间跨度 ${esc(span)}</span>
+        </div>
+        <button id="clear-inv-btn" class="btn-xs">清除机构筛选</button>
+      </div>
+      <div class="investor-card-rows">
+        <div class="pills"><span class="meta">赛道偏好：</span>${secTop.map(([k, v]) => `<span class="pill pill-soft">${esc(k)} · ${v}</span>`).join('') || '<span class="meta">暂无</span>'}</div>
+        <div class="pills"><span class="meta">轮次分布：</span>${rndTop.map(([k, v]) => `<span class="pill pill-fund">${esc(k)} · ${v}</span>`).join('') || '<span class="meta">暂无</span>'}</div>
+        ${coTop.length ? `<div class="pills"><span class="meta">常联合出手：</span>${coTop.map(([k, v]) => `<button class="pill pill-soft pill-btn" data-co-inv="${esc(k)}">${esc(k)} · ${v}</button>`).join('')}</div>` : ''}
+      </div>
+    `;
+    profEl.hidden = false;
+    document.getElementById('clear-inv-btn').onclick = () => {
+      state.finv = '';
+      try { history.replaceState(null, '', '#view=funding'); } catch {}
+      renderFunding();
+    };
+    for (const b of profEl.querySelectorAll('[data-co-inv]')) {
+      b.onclick = () => openInvestor(b.dataset.coInv);
+    }
+  } else {
+    profEl.hidden = true;
+    profEl.innerHTML = '';
+  }
 
   const tbody = document.getElementById('fund-rows');
-  tbody.innerHTML = filtered.map(e => `
-    <tr>
-      <td>${esc(e.signal_date)}</td>
-      <td><button class="link-btn" data-pid="${esc(e.project_id)}">${esc(e.project_name)}</button></td>
-      <td>${esc(e.sub_sector)}</td>
-      <td>${esc(e.market)}</td>
-      <td>${esc(e.round)}</td>
-      <td>${esc(e.amount_raw)}</td>
-      <td>${esc((e.investors || []).join('、') || '未披露')}</td>
-      <td>${esc(e.summary)}</td>
-      <td><a href="${esc(e.evidence_url)}" target="_blank" rel="noopener">${esc(e.source)}</a></td>
-    </tr>
-  `).join('') || '<tr><td colspan="9" class="meta">当前筛选下暂无融资事件</td></tr>';
+  tbody.innerHTML = filtered.map(e => {
+    const invHtml = (e.investors || []).filter(Boolean).map(inv =>
+      inv === '未披露' ? esc(inv) : `<button class="inv-link" data-inv="${esc(inv)}">${esc(inv)}</button>`
+    ).join('、') || '未披露';
+    return `
+      <tr>
+        <td>${esc(e.signal_date)}</td>
+        <td><button class="link-btn" data-pid="${esc(e.project_id)}">${esc(e.project_name)}</button></td>
+        <td>${esc(e.sub_sector)}</td>
+        <td>${esc(e.market)}</td>
+        <td>${esc(e.round)}</td>
+        <td>${esc(e.amount_raw)}</td>
+        <td>${invHtml}</td>
+        <td>${esc(e.summary)}</td>
+        <td><a href="${esc(e.evidence_url)}" target="_blank" rel="noopener">${esc(e.source)}</a></td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="9" class="meta">当前筛选下暂无融资事件</td></tr>';
   for (const b of tbody.querySelectorAll('.link-btn')) {
     b.onclick = () => openDrawer(b.dataset.pid);
   }
-  document.getElementById('fund-count').textContent = filtered.length + ' 笔样本融资';
+  for (const b of tbody.querySelectorAll('.inv-link')) {
+    b.onclick = () => openInvestor(b.dataset.inv);
+  }
+  document.getElementById('fund-count').textContent = (state.finv ? `${state.finv} · ` : '') + filtered.length + ' 笔样本融资';
 }
 
 // Watched view
@@ -4043,7 +4165,7 @@ function renderDigest() {
       }).join('');
       const roundPills = (m.round_breakdown || []).map(x => `<span class="pill pill-fund">${esc(x[0])} · ${x[1]}</span>`).join('');
       const mktPills = (m.market_breakdown || []).map(x => `<span class="pill pill-soft">${esc(x[0])} · ${x[1]}</span>`).join('');
-      const invPills = (m.top_investors || []).map(inv => `<span class="pill pill-soft">${esc(inv)}</span>`).join('');
+      const invPills = (m.top_investors || []).map(inv => `<button class="pill pill-soft pill-btn" data-digest-inv="${esc(inv)}">${esc(inv)}</button>`).join('');
       structWrap.innerHTML = `
         <div class="panel">
           <h3>细分赛道分布</h3>
@@ -4057,6 +4179,9 @@ function renderDigest() {
           ${invPills ? `<div class="pills"><span class="meta">活跃投资方：</span>${invPills}</div>` : ''}
         </div>
       `;
+      for (const b of structWrap.querySelectorAll('[data-digest-inv]')) {
+        b.onclick = () => openInvestor(b.dataset.digestInv);
+      }
       structWrap.hidden = false;
     } else {
       structWrap.hidden = true;
@@ -4268,6 +4393,11 @@ function applyHashRoute() {
   if (h.startsWith('company=')) {
     const pid = decodeURIComponent(h.slice(8));
     if (DATA.projects.some(p => p.id === pid)) openDrawer(pid);
+    return;
+  }
+  if (h.startsWith('investor=')) {
+    const inv = decodeURIComponent(h.slice(9));
+    if (inv) openInvestor(inv);
     return;
   }
   if (h.startsWith('view=')) {
@@ -4603,6 +4733,7 @@ def main():
     a.add_argument("--limit-periods", type=int, default=6, help="最多重生成最近 N 期")
     a.add_argument("--no-llm", action="store_true", help="跳过 LLM 导语，纯本地聚合生成")
     a.add_argument("--skip-existing", action="store_true", help="跳过已有正文的期数（便于历史补跑断点续跑）")
+    a.add_argument("--include-incomplete", action="store_true", help="允许生成尚未结束的自然月月报（默认只出已完结月份）")
 
     a = sub.add_parser("memo", help="为指定项目生成 1 页初筛备忘录")
     a.add_argument("project_id")
@@ -4668,6 +4799,7 @@ def main():
             use_llm=not args.no_llm,
             limit_periods=args.limit_periods,
             skip_existing=args.skip_existing,
+            include_incomplete=args.include_incomplete,
         )))
     elif args.command == "memo":
         print(dump_json(generate_memo(db, args.project_id)))
