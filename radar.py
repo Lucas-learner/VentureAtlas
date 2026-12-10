@@ -2822,6 +2822,7 @@ HTML_TEMPLATE = """<!doctype html>
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1d1f'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E">
 <title>投迹 · Venture Atlas</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%23111111'/%3E%3Ccircle cx='14' cy='14' r='7.5' fill='none' stroke='%23ffffff' stroke-opacity='.35' stroke-width='1.5'/%3E%3Cpath d='M9.5 18.5L18.5 9.5' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='18.5' cy='9.5' r='2.3' fill='%23ffffff'/%3E%3C/svg%3E">
 <style>
 :root {
   color-scheme: light;
@@ -2899,9 +2900,9 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
   position: sticky; top: 0; height: 100dvh;
   backdrop-filter: blur(22px) saturate(120%);
 }
-.brand { padding: 0 10px; }
-.brand-title { font-size: 18px; font-weight: 700; letter-spacing: -0.03em; }
-.brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.brand { padding: 0 8px; display: flex; align-items: center; gap: 9px; border: 0; background: transparent; cursor: pointer; text-align: left; }
+.brand-mark { width: 24px; height: 24px; border-radius: 6px; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.brand-title { font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
 .nav { margin-top: 28px; display: grid; gap: 5px; }
 .nav-item {
   display: flex; align-items: center; justify-content: space-between;
@@ -3159,10 +3160,16 @@ tr:last-child td { border-bottom: 0; }
 <body>
 <div class="app-shell">
   <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-title">投迹 Venture Atlas</div>
-      <div class="brand-sub">AI 硬件与应用雷达</div>
-    </div>
+    <button class="brand" data-view="digest" aria-label="投迹首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.6"/>
+          <path d="M7.5 16.5L16.5 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="16.5" cy="7.5" r="2.4" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="brand-title">投迹</span>
+    </button>
     <nav class="nav" aria-label="主视图">
       <button class="nav-item active" data-view="digest"><span>简报</span></button>
       <button class="nav-item" data-view="radar"><span>项目库</span></button>
@@ -3382,7 +3389,10 @@ tr:last-child td { border-bottom: 0; }
     </section>
 
     <section id="view-sources" hidden>
-      <div class="page-head"><h1 id="sources-title">收录信源</h1></div>
+      <div class="page-head">
+        <h1 id="sources-title">收录信源</h1>
+        <span id="gen-time" class="meta"></span>
+      </div>
       <div id="sources-public-grid" class="grid" hidden></div>
       <div class="grid" id="llm-stats" hidden></div>
       <div id="sources-local-table" class="table-wrap" hidden>
@@ -3548,9 +3558,9 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
     </section>
 
     <footer class="public-foot">
-      <span>投迹 · <span id="gen-time"></span> · 公开信源整理，仅供参考</span>
+      <span>投迹 · 公开信源整理，仅供参考</span>
       <button class="link-btn" data-view="sources" style="font-weight:500;color:var(--muted);display:inline-flex;align-items:center;gap:4px">
-        <span id="nav-sources-label">信源</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span>
+        <span id="nav-sources-label">收录信源</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span>
       </button>
     </footer>
   </main>
@@ -3946,7 +3956,10 @@ if (authLogoutBtn) {
   };
 }
 
-document.getElementById('gen-time').textContent = '更新 · ' + DATA.generated_at.slice(0, 16).replace('T', ' ');
+document.getElementById('gen-time').textContent = '每日 08:30 更新 · 最近更新 ' + DATA.generated_at.slice(0, 16).replace('T', ' ');
+if (!IS_LOCAL && (DATA.sources || []).length) {
+  document.getElementById('nav-sources-label').textContent = `${DATA.sources.length} 个收录信源`;
+}
 if (IS_LOCAL && (DATA.sources || []).some(s => s.last_status === '失败')) {
   document.getElementById('src-err-dot').hidden = false;
 }
