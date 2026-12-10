@@ -2965,6 +2965,19 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .inv-card-name { font-size: 14.5px; font-weight: 650; color: var(--ink); }
 .inv-card-cnt { font-size: 12.5px; font-weight: 600; color: var(--accent); white-space: nowrap; }
 .inv-card-meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.auth-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 14px; border-radius: var(--radius); border: 1px solid var(--line-strong);
+  background: var(--surface); margin-bottom: 14px; max-width: 860px; font-size: 13px; color: var(--ink-body);
+}
+.auth-user-pill { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; font-size: 12px; color: var(--ink-body); border-radius: 7px; background: var(--surface-soft); }
+.auth-user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 128px; }
+.atlas-toast {
+  position: fixed; right: 20px; bottom: 20px; z-index: 60;
+  background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px;
+  font-size: 13px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-lg);
+}
+.atlas-toast button { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .sub-bar {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
   max-width: 860px; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 18px;
@@ -3137,6 +3150,11 @@ tr:last-child td { border-bottom: 0; }
       <button class="nav-quiet" data-view="agent"><span>Agent 接入</span></button>
       <button class="nav-quiet" data-view="settings"><span>设置</span></button>
       <button id="open-add" class="nav-quiet" hidden>+ 收录链接</button>
+      <button id="open-auth" class="nav-quiet" hidden><span>登录同步关注</span></button>
+      <div id="auth-user-bar" class="auth-user-pill" hidden>
+        <span id="auth-user-email" class="auth-user-email"></span>
+        <button id="auth-logout-btn" class="link-btn" style="font-size:11.5px;color:var(--muted)">退出</button>
+      </div>
       <div id="gen-time" class="meta" style="padding:2px 10px"></div>
     </div>
   </aside>
@@ -3320,6 +3338,10 @@ tr:last-child td { border-bottom: 0; }
 
     <section id="view-watched" hidden>
       <div class="page-head"><h1>我的关注</h1><span id="watched-count" class="meta"></span></div>
+      <div id="watched-login-banner" class="auth-banner" hidden>
+        <span id="watched-login-text">当前关注仅保存在本机浏览器，登录后可跨设备云端同步。</span>
+        <button id="watched-login-btn" class="btn-xs" aria-pressed="true">邮箱登录</button>
+      </div>
       <div id="watched-list" class="cards"></div>
       <p id="watched-empty" class="empty" hidden>还没有关注或标为“值得跟进”的公司。点击项目卡片右上角「关注」即可加入追踪列表。</p>
     </section>
@@ -3560,6 +3582,32 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
   </div>
 </div>
 
+<div id="auth-modal" class="modal-bg" hidden>
+  <div class="modal-box" style="max-width:400px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong>邮箱登录 · 同步关注</strong>
+      <button id="auth-close" class="btn-xs">关闭</button>
+    </div>
+    <p class="meta" style="margin:0 0 12px;line-height:1.55">输入邮箱获取 6 位验证码，无需密码。登录后会自动合并本机已关注的项目，并在多设备间同步。</p>
+    <div style="display:grid;gap:8px;margin-bottom:10px">
+      <div style="display:flex;gap:6px">
+        <input id="auth-email-input" type="email" placeholder="name@example.com" style="flex:1;height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface)">
+        <button id="auth-send-btn" class="btn-xs" style="white-space:nowrap;padding:0 12px">发验证码</button>
+      </div>
+      <input id="auth-code-input" type="text" inputmode="numeric" maxlength="6" placeholder="输入 6 位数字验证码" style="height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);letter-spacing:3px">
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span id="auth-status" class="meta"></span>
+      <button id="auth-verify-btn" aria-pressed="true">登录并同步</button>
+    </div>
+  </div>
+</div>
+
+<div id="atlas-toast" class="atlas-toast" hidden>
+  <span id="atlas-toast-msg"></span>
+  <button id="atlas-toast-btn" hidden>去登录</button>
+</div>
+
 <script id="atlas-data" type="application/json">__ATLAS_DATA__</script>
 <script>
 function bootAtlas(DATA) {
@@ -3633,9 +3681,74 @@ if (IS_LOCAL) {
   document.getElementById('nav-sources-label').textContent = '信源状态';
 }
 
+const authState = { checked: false, available: false, authenticated: false, email: '', watchlist: {}, promptedToast: false };
+let toastTimer = null;
+function showToast(msg, withLoginBtn = false) {
+  const box = document.getElementById('atlas-toast');
+  const mEl = document.getElementById('atlas-toast-msg');
+  const bEl = document.getElementById('atlas-toast-btn');
+  if (!box || !mEl || !bEl) return;
+  mEl.textContent = msg;
+  bEl.hidden = !withLoginBtn;
+  box.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 5000);
+}
+
+function syncAuthUI() {
+  const openBtn = document.getElementById('open-auth');
+  const userBar = document.getElementById('auth-user-bar');
+  const emailEl = document.getElementById('auth-user-email');
+  const banner = document.getElementById('watched-login-banner');
+  const bText = document.getElementById('watched-login-text');
+  const bBtn = document.getElementById('watched-login-btn');
+  if (IS_LOCAL || !authState.available) {
+    if (openBtn) openBtn.hidden = true;
+    if (userBar) userBar.hidden = true;
+    if (banner) banner.hidden = true;
+    return;
+  }
+  if (authState.authenticated) {
+    if (openBtn) openBtn.hidden = true;
+    if (userBar) userBar.hidden = false;
+    if (emailEl) { emailEl.textContent = authState.email; emailEl.title = authState.email; }
+    if (banner) {
+      banner.hidden = false;
+      bText.textContent = `已登录 ${authState.email} · 关注清单已在云端同步`;
+      bBtn.hidden = true;
+    }
+  } else {
+    if (openBtn) openBtn.hidden = false;
+    if (userBar) userBar.hidden = true;
+    if (banner) {
+      banner.hidden = false;
+      bText.textContent = '当前关注暂存在本机浏览器，登录后可跨设备云端同步。';
+      bBtn.hidden = false;
+    }
+  }
+}
+
+async function initPublicAuth() {
+  if (IS_LOCAL || location.protocol === 'file:') return;
+  try {
+    const res = await fetch('/api/user/me', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const data = await res.json();
+    authState.available = true;
+    authState.checked = true;
+    authState.authenticated = Boolean(data.authenticated);
+    authState.email = data.email || '';
+    authState.watchlist = data.watchlist || {};
+    syncAuthUI();
+    renderAll();
+  } catch {}
+}
+
 function getFb(pid) {
   const base = { watched: false, relevance: '', card_issue: false, note: '' };
-  return { ...base, ...(IS_LOCAL ? serverFb[pid] : localStore[pid]) };
+  if (IS_LOCAL) return { ...base, ...serverFb[pid] };
+  if (authState.authenticated) return { ...base, ...localStore[pid], ...(authState.watchlist[pid] || { watched: false }) };
+  return { ...base, ...localStore[pid] };
 }
 
 async function saveFb(pid, patch) {
@@ -3649,11 +3762,145 @@ async function saveFb(pid, patch) {
         body: JSON.stringify({ project_id: pid, ...next }),
       });
     } catch {}
+  } else if (authState.authenticated) {
+    if (next.watched) authState.watchlist[pid] = { watched: true, note: next.note || '', updated_at: next.updated_at };
+    else delete authState.watchlist[pid];
+    try {
+      const res = await fetch('/api/user/watchlist', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ project_id: pid, watched: Boolean(next.watched), note: next.note || '' }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.watchlist) authState.watchlist = d.watchlist;
+      }
+    } catch {}
   } else {
     localStore[pid] = next;
     try { localStorage.setItem(FB_KEY, JSON.stringify(localStore)); } catch {}
+    if (authState.available && patch.watched && !authState.promptedToast) {
+      authState.promptedToast = true;
+      showToast('已暂存至本机 · 邮箱登录可跨设备同步关注', true);
+    }
   }
   renderAll();
+}
+
+const authModal = document.getElementById('auth-modal');
+function openAuthModal() {
+  if (!authModal) return;
+  document.getElementById('auth-status').textContent = '';
+  authModal.hidden = false;
+  document.getElementById('auth-email-input').focus();
+}
+const openAuthBtn = document.getElementById('open-auth');
+if (openAuthBtn) openAuthBtn.onclick = openAuthModal;
+const watchedLoginBtn = document.getElementById('watched-login-btn');
+if (watchedLoginBtn) watchedLoginBtn.onclick = openAuthModal;
+const toastLoginBtn = document.getElementById('atlas-toast-btn');
+if (toastLoginBtn) toastLoginBtn.onclick = () => { document.getElementById('atlas-toast').hidden = true; openAuthModal(); };
+const authCloseBtn = document.getElementById('auth-close');
+if (authCloseBtn) authCloseBtn.onclick = () => { authModal.hidden = true; };
+if (authModal) authModal.onclick = e => { if (e.target === authModal) authModal.hidden = true; };
+
+let sendCooldown = 0;
+let sendTimer = null;
+const authSendBtn = document.getElementById('auth-send-btn');
+if (authSendBtn) {
+  authSendBtn.onclick = async () => {
+    if (sendCooldown > 0) return;
+    const email = document.getElementById('auth-email-input').value.trim();
+    const st = document.getElementById('auth-status');
+    if (!email) { st.textContent = '请先输入邮箱地址'; return; }
+    st.textContent = '正在发送验证码…';
+    try {
+      const res = await fetch('/api/user/send-code', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || '发送失败');
+      st.textContent = '验证码已发送，请查收邮件（10 分钟内有效）';
+      sendCooldown = 60;
+      authSendBtn.textContent = `${sendCooldown}s`;
+      if (sendTimer) clearInterval(sendTimer);
+      sendTimer = setInterval(() => {
+        sendCooldown -= 1;
+        if (sendCooldown <= 0) {
+          clearInterval(sendTimer);
+          authSendBtn.textContent = '发验证码';
+        } else {
+          authSendBtn.textContent = `${sendCooldown}s`;
+        }
+      }, 1000);
+      document.getElementById('auth-code-input').focus();
+    } catch (err) {
+      st.textContent = err.message;
+    }
+  };
+}
+
+const authVerifyBtn = document.getElementById('auth-verify-btn');
+if (authVerifyBtn) {
+  authVerifyBtn.onclick = async () => {
+    const email = document.getElementById('auth-email-input').value.trim();
+    const code = document.getElementById('auth-code-input').value.trim();
+    const st = document.getElementById('auth-status');
+    if (!email || !code) { st.textContent = '请填写邮箱与 6 位验证码'; return; }
+    st.textContent = '正在验证…';
+    try {
+      const res = await fetch('/api/user/verify-code', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, code }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || '验证失败');
+      authState.authenticated = true;
+      authState.email = d.email || email;
+      authState.watchlist = d.watchlist || {};
+
+      const localItems = Object.entries(localStore)
+        .filter(([, v]) => v && v.watched)
+        .map(([pid, v]) => ({ project_id: pid, watched: true, note: v.note || '' }));
+      if (localItems.length) {
+        const mr = await fetch('/api/user/watchlist/merge', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ items: localItems }),
+        });
+        if (mr.ok) {
+          const md = await mr.json();
+          if (md.watchlist) authState.watchlist = md.watchlist;
+        }
+      }
+      authModal.hidden = true;
+      syncAuthUI();
+      renderAll();
+      showToast(`欢迎回来，${authState.email} · 关注已同步`, false);
+    } catch (err) {
+      st.textContent = err.message;
+    }
+  };
+}
+
+const authLogoutBtn = document.getElementById('auth-logout-btn');
+if (authLogoutBtn) {
+  authLogoutBtn.onclick = async () => {
+    try { await fetch('/api/user/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
+    authState.authenticated = false;
+    authState.email = '';
+    authState.watchlist = {};
+    syncAuthUI();
+    renderAll();
+    showToast('已退出登录', false);
+  };
 }
 
 document.getElementById('gen-time').textContent = '更新 · ' + DATA.generated_at.slice(0, 16).replace('T', ' ');
@@ -5033,6 +5280,7 @@ applyPrefsToUI();
 syncRadarFilterChips();
 syncFundingChips();
 renderAll();
+initPublicAuth();
 applyHashRoute();
 window.addEventListener('hashchange', applyHashRoute);
 }
