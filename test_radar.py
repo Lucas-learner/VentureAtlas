@@ -611,6 +611,10 @@ class RadarTests(unittest.TestCase):
             html_txt = (dist_dir / "index.html").read_text(encoding="utf-8")
             self.assertNotIn("<select", html_txt)
             self.assertIn("view-agent", html_txt)
+            self.assertIn("view-investors", html_txt)
+            self.assertIn("radar-sort-chips", html_txt)
+            self.assertIn("开源项目", html_txt)
+            self.assertNotIn("个人开源", html_txt)
             self.assertIn("把投迹接进你的 AI", html_txt)
             self.assertIn("investor-profile", html_txt)
             self.assertIn("openInvestor", html_txt)
@@ -618,6 +622,43 @@ class RadarTests(unittest.TestCase):
             standalone_txt = html_out.read_text(encoding="utf-8")
             self.assertNotIn('"_data_url"', standalone_txt)
             self.assertIn("HoloArm", standalone_txt)
+
+    def test_funding_cleaning_dedup_and_vc_normalization(self):
+        self.assertEqual(radar.normalize_investor_name("a16z"), "a16z (Andreessen Horowitz)")
+        self.assertEqual(radar.normalize_investor_name("Andreessen Horowitz"), "a16z (Andreessen Horowitz)")
+        self.assertEqual(radar.normalize_investor_name("Sequoia"), "Sequoia Capital")
+        self.assertEqual(radar.normalize_investor_name("HSG"), "红杉中国")
+
+        # Non-funding YC Launches product post should be filtered out
+        yc_launch_card = {
+            "project_name": "LaunchBot", "aliases": [], "canonical_url": "https://launchbot.ai",
+            "domain": "AI 应用", "sub_sector": "企业工作流Agent", "entity_type": "创业团队",
+            "market": "美国", "one_liner": "demo", "lead": "lead",
+            "signal_date": "2026-08-10", "signal_type": "产品发布", "signal_summary": "YC launch",
+            "evidence_label": "YC", "open_question": "q",
+            "funding": {"round": "YC Summer 2026", "amount_raw": "未披露", "investors": ["Y Combinator"], "summary": "YC"},
+        }
+        radar.upsert_enriched_project(self.db, "https://yc.local/1", "YC Launches", "https://yc.local/1", yc_launch_card)
+
+        # Same company reported twice within 10 days should merge into 1 funding event with normalized investors
+        f1 = {
+            "project_name": "RoboSync", "aliases": [], "canonical_url": "https://robosync.ai",
+            "domain": "AI 硬件", "sub_sector": "具身与机器人", "entity_type": "创业团队",
+            "market": "美国", "one_liner": "demo", "lead": "lead",
+            "signal_date": "2026-08-12", "signal_type": "融资动态", "signal_summary": "seed",
+            "evidence_label": "TC", "open_question": "q",
+            "funding": {"round": "Seed", "amount_raw": "$10M", "investors": ["a16z", "Sequoia"], "summary": "seed"},
+        }
+        f2 = dict(f1, signal_date="2026-08-15", funding={"round": "Seed", "amount_raw": "未披露", "investors": ["Andreessen Horowitz", "Lightspeed Venture Partners"], "summary": "seed"})
+        radar.upsert_enriched_project(self.db, "https://tc.local/r1", "TechCrunch AI", "https://tc.local/r1", f1)
+        radar.upsert_enriched_project(self.db, "https://cb.local/r2", "Crunchbase News", "https://cb.local/r2", f2)
+
+        payload = radar.build_export_payload(self.db, mode="public")
+        events = payload["funding"]["events"]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["project_name"], "RoboSync")
+        self.assertEqual(events[0]["amount_raw"], "$10M")
+        self.assertEqual(set(events[0]["investors"]), {"a16z (Andreessen Horowitz)", "Sequoia Capital", "Lightspeed"})
 
     def test_backfill_collect_and_skip_existing_digests(self):
         slices = radar._month_unix_slices("2026-01-01", "2026-03-10")
