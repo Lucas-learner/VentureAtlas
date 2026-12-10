@@ -3156,8 +3156,20 @@ tr:last-child td { border-bottom: 0; }
 .sample-q { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 8px; background: var(--surface-soft); font-size: 13px; color: var(--ink-body); }
 .nav-label-short { display: none; }
 .setting-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.digest-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.icon-label-btn { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0; }
+.boot-skeleton { display: grid; gap: 12px; margin-top: 6px; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.sk-card { height: 78px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.sk-box { height: 140px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.sk-card::after, .sk-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--surface-soft), transparent); animation: sk-shimmer 1.4s infinite; }
+@keyframes sk-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 [hidden] { display: none !important; }
 @media (max-width: 820px) {
+  .page-head { gap: 10px; }
+  .page-head h1 { font-size: 19px; line-height: 1.3; }
+  .icon-label-btn .btn-label { display: none; }
+  .icon-label-btn { width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 8px; }
   .app-shell { grid-template-columns: 1fr; }
   .sidebar {
     position: sticky; top: 0; z-index: 40;
@@ -3271,9 +3283,15 @@ tr:last-child td { border-bottom: 0; }
     <section id="view-digest">
       <div class="page-head">
         <h1 id="digest-title">简报</h1>
-        <div style="display:flex;gap:6px;align-items:center">
-          <button id="copy-digest-link" class="btn-xs">复制链接</button>
-          <button id="copy-digest-md" class="btn-xs">复制 Markdown</button>
+        <div class="digest-actions">
+          <button id="copy-digest-link" class="btn-xs icon-label-btn" title="复制本期简报链接" aria-label="复制本期简报链接">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span class="btn-label">复制链接</span>
+          </button>
+          <button id="copy-digest-md" class="btn-xs icon-label-btn" title="复制本期简报 Markdown" aria-label="复制本期简报 Markdown">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span class="btn-label">复制 Markdown</span>
+          </button>
         </div>
       </div>
       <div class="chip-bar" id="digest-type-chips">
@@ -3287,6 +3305,11 @@ tr:last-child td { border-bottom: 0; }
           <button id="digest-next" class="btn-xs" title="更新一期">›</button>
           <div id="digest-archive-pop" class="pop-menu" hidden></div>
         </div>
+      </div>
+      <div id="boot-skeleton" class="boot-skeleton" aria-hidden="true">
+        <div class="sk-grid"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div>
+        <div class="sk-box"></div>
+        <div class="sk-box" style="height:180px"></div>
       </div>
       <div id="digest-kpis" class="kpi-grid"></div>
       <div id="digest-overview" class="digest-box" hidden></div>
@@ -5394,15 +5417,17 @@ function renderDigest() {
   copyLinkBtn.onclick = () => {
     const shareUrl = location.origin + location.pathname + `#digest=${state.ptype}:${cur.period_key}`;
     if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(() => {});
-    copyLinkBtn.textContent = '已复制';
-    setTimeout(() => { copyLinkBtn.textContent = '复制链接'; }, 1500);
+    copyLinkBtn.setAttribute('aria-pressed', 'true');
+    showToast('已复制本期简报链接', false);
+    setTimeout(() => { copyLinkBtn.setAttribute('aria-pressed', 'false'); }, 1200);
   };
 
   const copyBtn = document.getElementById('copy-digest-md');
   copyBtn.onclick = () => {
     if (navigator.clipboard) navigator.clipboard.writeText(cur.markdown || '').catch(() => {});
-    copyBtn.textContent = '已复制';
-    setTimeout(() => { copyBtn.textContent = '复制 Markdown'; }, 1500);
+    copyBtn.setAttribute('aria-pressed', 'true');
+    showToast('已复制本期简报 Markdown', false);
+    setTimeout(() => { copyBtn.setAttribute('aria-pressed', 'false'); }, 1200);
   };
 }
 
@@ -5488,6 +5513,8 @@ function applyHashRoute() {
   }
 }
 
+const bootSk = document.getElementById('boot-skeleton');
+if (bootSk) bootSk.hidden = true;
 applyPrefsToUI();
 if (sysDarkMQ && sysDarkMQ.addEventListener) {
   sysDarkMQ.addEventListener('change', () => { if (prefs.theme === 'system') applyPrefsToUI(); });
@@ -5498,18 +5525,46 @@ renderAll();
 initPublicAuth();
 applyHashRoute();
 window.addEventListener('hashchange', applyHashRoute);
+window.__hydrateAtlasData = (fullData) => {
+  Object.assign(DATA, fullData);
+  DATA._is_boot = false;
+  renderAll();
+  if (location.hash) applyHashRoute();
+};
 }
 
 (async () => {
   const raw = JSON.parse(document.getElementById('atlas-data').textContent);
-  if (raw && raw._data_url) {
-    try {
-      const resp = await fetch(raw._data_url, { cache: 'default' });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      bootAtlas(await resp.json());
-    } catch (err) {
-      const m = document.querySelector('main');
-      if (m) m.innerHTML = '<div class="empty">数据加载失败：' + String(err) + '，请刷新重试。</div>';
+  if (raw && (raw._boot_url || raw._data_url)) {
+    let booted = false;
+    const fullPromise = raw._data_url
+      ? fetch(raw._data_url, { cache: 'default' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      : null;
+    if (raw._boot_url) {
+      try {
+        const br = await fetch(raw._boot_url, { cache: 'default' });
+        if (br.ok) {
+          bootAtlas(await br.json());
+          booted = true;
+        }
+      } catch {}
+    }
+    if (fullPromise) {
+      try {
+        const fullData = await fullPromise;
+        if (booted && window.__hydrateAtlasData) {
+          window.__hydrateAtlasData(fullData);
+        } else {
+          bootAtlas(fullData);
+        }
+      } catch (err) {
+        if (!booted) {
+          const sk = document.getElementById('boot-skeleton');
+          if (sk) sk.hidden = true;
+          const m = document.querySelector('main');
+          if (m) m.innerHTML = '<div class="empty">数据加载失败：' + String(err) + '，请刷新重试。</div>';
+        }
+      }
     }
   } else {
     bootAtlas(raw);
@@ -5521,9 +5576,16 @@ window.addEventListener('hashchange', applyHashRoute);
 """
 
 
-def render_html(payload, data_url=None):
-    """Render HTML dashboard from export payload (inline JSON or async data_url shell)."""
-    embedded = {"_data_url": data_url} if data_url else payload
+def render_html(payload, data_url=None, boot_url=None):
+    """Render HTML dashboard from export payload (inline JSON or async boot/data shell)."""
+    if data_url or boot_url:
+        embedded = {}
+        if boot_url:
+            embedded["_boot_url"] = boot_url
+        if data_url:
+            embedded["_data_url"] = data_url
+    else:
+        embedded = payload
     safe_json = json.dumps(embedded, ensure_ascii=False).replace("</", "<\\/")
     return HTML_TEMPLATE.replace("__ATLAS_DATA__", safe_json)
 
@@ -5618,7 +5680,43 @@ def export_agent_bundle(payload, out_dir, base_url="https://atlas.zhang.sarl"):
         md_text = lst[0].get("markdown") if lst else f"# 暂无{pt}简报\n"
         (out / "digests" / f"{pt}-latest.md").write_text(md_text or "", encoding="utf-8")
 
-    # 4. api/latest.json & api/digests.json
+    # 4. api/boot.json (lightweight first-paint bundle), api/latest.json & api/digests.json
+    boot_digests = {}
+    boot_pids = set()
+    for pt in ("week", "day", "month"):
+        lst = digests.get(pt) or []
+        if lst:
+            latest = lst[0]
+            boot_digests[pt] = [latest]
+            for h in (latest.get("highlights") or []):
+                if isinstance(h, dict) and h.get("id"):
+                    boot_pids.add(h["id"])
+            for th in ((latest.get("sections") or {}).get("themes") or []):
+                for ev in (th.get("evidence") or []):
+                    if isinstance(ev, dict) and ev.get("project_id"):
+                        boot_pids.add(ev["project_id"])
+            for fe in ((latest.get("sections") or {}).get("funding_events") or []):
+                if isinstance(fe, dict) and fe.get("project_id"):
+                    boot_pids.add(fe["project_id"])
+        else:
+            boot_digests[pt] = []
+    boot_projects = [p for p in (payload.get("projects") or []) if p.get("id") in boot_pids]
+    boot_funding_events = ((payload.get("funding") or {}).get("events") or [])[:60]
+    boot_payload = {
+        "mode": payload.get("mode", "public"),
+        "generated_at": payload.get("generated_at"),
+        "reference_date": payload.get("reference_date"),
+        "projects": boot_projects,
+        "digests": boot_digests,
+        "funding": {"events": boot_funding_events},
+        "sources": payload.get("sources") or [],
+        "llm_summary": [],
+        "_is_boot": True,
+    }
+    (out / "api" / "boot.json").write_text(
+        json.dumps(boot_payload, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
     (out / "api" / "latest.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     digests_doc = {
         "base_url": base,
@@ -5691,7 +5789,10 @@ def export_dashboard(db, html_out=DEFAULT_HTML, json_out=DEFAULT_EXPORT_JSON, ag
     if agent_dir is not None:
         ad = Path(agent_dir)
         ad.mkdir(parents=True, exist_ok=True)
-        (ad / "index.html").write_text(render_html(payload, data_url="/api/latest.json"), encoding="utf-8")
+        (ad / "index.html").write_text(
+            render_html(payload, data_url="/api/latest.json", boot_url="/api/boot.json"),
+            encoding="utf-8",
+        )
         export_agent_bundle(payload, ad, base_url=base_url)
     return {
         "projects": len(payload["projects"]),
