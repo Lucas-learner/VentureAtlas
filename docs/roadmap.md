@@ -36,8 +36,9 @@
 2. **跨周 / 跨月主题热度与资金曲线**
    - 追踪同一主题（如「具身触觉传感」「Agent 安全与运行时治理」）连续 4–8 周的项目数、大厂介入度和融资金额变化。
 
-3. **公开站标准 RSS / Atom 输出**
-   - 在 `publish.sh` 导出时顺带生成 `var/dist/feed.xml`（同步发布 `https://atlas.zhang.sarl/feed.xml`），方便订阅器或第三方信息流直接订阅投迹周报/日报。
+3. **静态 Agent 数据与 RSS 端点（已上线）+ 远程 MCP 服务（可选）**
+   - 静态端点已在 `publish.sh` 自动化导出上线：`https://atlas.zhang.sarl/agent`、`/llms.txt`、`/skill/SKILL.md`、`/feed.xml`、`/api/latest.json`、`/api/digests.json`、`/digests/week-latest.md`。
+   - 后续如有大量 Claude Desktop / Cursor 远程工具调用需求，可再评估挂一只只读 MCP Server（当前 3 种零成本静态接入方式已覆盖主流 Agent 与阅读器）。
 
 4. **多赛道开关扩展**
    - 当前受控聚焦 `AI 硬件`（4 细分）与 `AI 应用`（4 细分）；后续若扩展至 `AI 基础设施`、`科学智能 / AI4S` 等赛道，可通过配置文件开关独立启用，避免稀释主雷达信噪比。

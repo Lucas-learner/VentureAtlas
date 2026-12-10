@@ -3,7 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timezone
-from email.utils import parsedate_to_datetime
+from email.utils import format_datetime, parsedate_to_datetime
 import hashlib
 import html
 from html.entities import name2codepoint
@@ -18,6 +18,7 @@ import subprocess
 import time
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_DB = ROOT / "var/radar.sqlite3"
@@ -2462,7 +2463,23 @@ tr:last-child td { border-bottom: 0; }
 .setting-title { font-size: 14px; font-weight: 600; }
 .setting-desc { font-size: 12.5px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
-.public-foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); max-width: 860px; }
+.public-foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); max-width: 860px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.agent-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 860px; margin: 14px 0; }
+.agent-tab {
+  text-align: left; padding: 13px 15px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow);
+  display: grid; gap: 4px; color: var(--ink);
+}
+.agent-tab:hover { border-color: var(--line-strong); background: var(--surface); }
+.agent-tab[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-soft); color: var(--ink); box-shadow: 0 0 0 1px var(--accent); }
+.code-block {
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 9px;
+  padding: 11px 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px; line-height: 1.6; color: var(--ink); white-space: pre-wrap; word-break: break-all; margin: 8px 0 0;
+}
+.ep-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ep-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.sample-q { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 8px; background: var(--surface-soft); font-size: 13px; color: var(--ink-body); }
 [hidden] { display: none !important; }
 @media (max-width: 820px) {
   .app-shell { grid-template-columns: 1fr; }
@@ -2470,7 +2487,7 @@ tr:last-child td { border-bottom: 0; }
   .nav { margin-top: 0; grid-auto-flow: column; }
   .sidebar-foot { margin-top: 0; margin-left: auto; border-top: 0; padding-top: 0; grid-auto-flow: column; align-items: center; }
   .main { padding: 18px 14px 48px; }
-  .struct-grid { grid-template-columns: 1fr; }
+  .struct-grid, .agent-tabs { grid-template-columns: 1fr; }
 }
 </style>
 </head>
@@ -2489,6 +2506,7 @@ tr:last-child td { border-bottom: 0; }
     </nav>
     <div class="sidebar-foot">
       <button class="nav-quiet" data-view="sources"><span id="nav-sources-label">信源清单</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span></button>
+      <button class="nav-quiet" data-view="agent"><span>Agent 接入</span></button>
       <button class="nav-quiet" data-view="settings"><span>设置</span></button>
       <button id="open-add" class="nav-quiet" hidden>+ 收录链接</button>
       <div id="gen-time" class="meta" style="padding:2px 10px"></div>
@@ -2692,7 +2710,115 @@ tr:last-child td { border-bottom: 0; }
         </div>
       </div>
     </section>
-    <footer class="public-foot">投迹 Venture Atlas · 基于公开科技媒体与一级市场信源自动整理，仅供参考，不构成投资建议</footer>
+
+    <section id="view-agent" hidden>
+      <div class="page-head">
+        <h1>把投迹接进你的 AI</h1>
+        <div class="pills">
+          <span class="pill pill-soft">匿名只读</span>
+          <span class="pill pill-soft">无需 Key</span>
+          <span class="pill pill-soft">每日 08:30 更新</span>
+        </div>
+      </div>
+      <p class="meta" style="margin:-6px 0 6px;font-size:13.5px;max-width:860px">三种方式读取同一份数据（早期 AI 硬件与应用项目、融资脉搏、日/周/月主题简报），按你使用的工具任选其一即可。</p>
+      <div class="agent-tabs" id="agent-tabs">
+        <button class="agent-tab" data-atab="skill" aria-pressed="true">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><strong style="font-size:14.5px">Agent Skill</strong><span class="pill pill-feat">推荐</span></div>
+          <span class="meta">装一次，以后直接用大白话问</span>
+          <span class="meta">Claude Code · Codex · Gemini CLI · Cursor</span>
+        </button>
+        <button class="agent-tab" data-atab="rss" aria-pressed="false">
+          <strong style="font-size:14.5px">RSS 订阅</strong>
+          <span class="meta">用阅读器或工作流自动追更</span>
+          <span class="meta">Folo · Reeder · n8n · Dify</span>
+        </button>
+        <button class="agent-tab" data-atab="api" aria-pressed="false">
+          <strong style="font-size:14.5px">JSON / Markdown</strong>
+          <span class="meta">匿名 GET，给脚本或任意 AI 直读</span>
+          <span class="meta">ChatGPT · Kimi · Python · curl</span>
+        </button>
+      </div>
+
+      <div id="agent-panel-skill">
+        <div class="digest-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>方式一：装成长期 Skill（发给你的 Agent 即可）</strong>
+            <button class="btn-xs" data-copy-target="skill-install-prompt">复制提示词</button>
+          </div>
+          <p class="meta" style="margin:6px 0 0">把下面这段话直接发给 Claude Code、Codex、Gemini CLI 或 Cursor，它会自动读取规范并在需要时拉取最新简报与项目库。</p>
+          <pre id="skill-install-prompt" class="code-block">请读取并安装投迹（Venture Atlas）Skill：https://atlas.zhang.sarl/skill/SKILL.md
+装好后开启新会话，试着回答：“投迹本周周报的核心主线和代表项目有哪些？”</pre>
+        </div>
+        <div class="digest-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>方式二：不装 Skill，直接让带联网的 AI 读取</strong>
+            <button class="btn-xs" data-copy-target="ai-direct-prompt">复制提示词</button>
+          </div>
+          <pre id="ai-direct-prompt" class="code-block">请先阅读 https://atlas.zhang.sarl/llms.txt 了解数据结构，然后结合 https://atlas.zhang.sarl/digests/week-latest.md 回答我的问题。</pre>
+        </div>
+        <div class="digest-box">
+          <div style="font-weight:600;margin-bottom:8px">可以这样直接提问</div>
+          <div style="display:grid;gap:8px">
+            <div class="sample-q"><span>投迹本周周报的核心主线是什么？中美有哪些差异？</span><button class="btn-xs" data-copy-text="投迹本周周报的核心主线是什么？中美有哪些差异？">复制</button></div>
+            <div class="sample-q"><span>近 30 天「具身与机器人」赛道里有哪些拿了融资的中国创业公司？</span><button class="btn-xs" data-copy-text="近 30 天「具身与机器人」赛道里有哪些拿了融资的中国创业公司？">复制</button></div>
+            <div class="sample-q"><span>本周大厂在随身硬件和 Agent 上有哪些动作？给初创留了什么窗口？</span><button class="btn-xs" data-copy-text="本周大厂在随身硬件和 Agent 上有哪些动作？给初创留了什么窗口？">复制</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="agent-panel-rss" hidden>
+        <div class="digest-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>RSS 2.0 订阅源（日 / 周 / 月简报）</strong>
+            <button class="btn-xs" data-copy-text="https://atlas.zhang.sarl/feed.xml">复制地址</button>
+          </div>
+          <pre class="code-block">https://atlas.zhang.sarl/feed.xml</pre>
+          <p class="meta" style="margin:10px 0 0">包含最近 15 期日报、周报与月报的结构化摘要，每条自动链回对应简报页面，可直接放入 Folo、Reeder、Inoreader 或 n8n / Dify 触发器。</p>
+        </div>
+      </div>
+
+      <div id="agent-panel-api" hidden>
+        <div class="digest-box">
+          <div style="font-weight:600;margin-bottom:6px">公开静态端点（全部 HTTP GET · 无需鉴权）</div>
+          <div class="ep-row">
+            <div><div><strong>/llms.txt</strong></div><div class="meta">给大模型与 Agent 读的站点导航和字段说明</div></div>
+            <button class="btn-xs" data-copy-text="https://atlas.zhang.sarl/llms.txt">复制地址</button>
+          </div>
+          <div class="ep-row">
+            <div><div><strong>/digests/week-latest.md</strong></div><div class="meta">最新一期周报纯 Markdown（最省 Token；另有 day-latest.md / month-latest.md）</div></div>
+            <button class="btn-xs" data-copy-text="https://atlas.zhang.sarl/digests/week-latest.md">复制地址</button>
+          </div>
+          <div class="ep-row">
+            <div><div><strong>/api/digests.json</strong></div><div class="meta">最近多期日报、周报、月报结构化 JSON</div></div>
+            <button class="btn-xs" data-copy-text="https://atlas.zhang.sarl/api/digests.json">复制地址</button>
+          </div>
+          <div class="ep-row">
+            <div><div><strong>/api/latest.json</strong></div><div class="meta">全量项目卡、融资事件、公开信源与简报（已剔除私人备注与内部日志）</div></div>
+            <button class="btn-xs" data-copy-text="https://atlas.zhang.sarl/api/latest.json">复制地址</button>
+          </div>
+        </div>
+        <div class="digest-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>Python / curl 快速取数</strong>
+            <button class="btn-xs" data-copy-target="api-code-sample">复制代码</button>
+          </div>
+          <pre id="api-code-sample" class="code-block">curl -s https://atlas.zhang.sarl/digests/week-latest.md
+curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; d=json.load(sys.stdin); print(len(d['projects']), '家项目,', len(d['funding']['events']), '笔融资')"</pre>
+        </div>
+      </div>
+
+      <p class="meta" style="max-width:860px;line-height:1.6">说明：全部接口匿名只读、不收取费用，仅输出结构化提炼与原文外链，不分发第三方正文。当前不单独维护远程 MCP 服务，以上三种静态方式已覆盖主流 Agent 与工作流。</p>
+    </section>
+
+    <footer class="public-foot">
+      <span>投迹 Venture Atlas · 基于公开科技媒体与一级市场信源自动整理，仅供参考，不构成投资建议</span>
+      <span>
+        <button class="link-btn" id="foot-agent-btn" style="font-weight:500;color:var(--muted)">Agent 接入</button> ·
+        <a href="/llms.txt" target="_blank" rel="noopener">llms.txt</a> ·
+        <a href="/api/latest.json" target="_blank" rel="noopener">JSON</a> ·
+        <a href="/feed.xml" target="_blank" rel="noopener">RSS</a>
+      </span>
+    </footer>
   </main>
 </div>
 
@@ -2881,12 +3007,35 @@ function switchView(v, opts = {}) {
   document.getElementById('view-funding').hidden = v !== 'funding';
   document.getElementById('view-watched').hidden = v !== 'watched';
   document.getElementById('view-sources').hidden = v !== 'sources';
+  document.getElementById('view-agent').hidden = v !== 'agent';
   document.getElementById('view-settings').hidden = v !== 'settings';
   if (!opts.keepHash && v !== 'digest') setHash('#view=' + v);
   renderAll();
 }
 for (const b of document.querySelectorAll('[data-view]')) {
   b.onclick = () => switchView(b.dataset.view);
+}
+document.getElementById('foot-agent-btn').onclick = () => switchView('agent');
+
+for (const b of document.querySelectorAll('#agent-tabs [data-atab]')) {
+  b.onclick = () => {
+    const t = b.dataset.atab;
+    for (const x of document.querySelectorAll('#agent-tabs [data-atab]')) x.setAttribute('aria-pressed', String(x === b));
+    document.getElementById('agent-panel-skill').hidden = t !== 'skill';
+    document.getElementById('agent-panel-rss').hidden = t !== 'rss';
+    document.getElementById('agent-panel-api').hidden = t !== 'api';
+  };
+}
+for (const b of document.querySelectorAll('[data-copy-text], [data-copy-target]')) {
+  b.onclick = () => {
+    const txt = b.dataset.copyTarget
+      ? (document.getElementById(b.dataset.copyTarget)?.textContent || '')
+      : (b.dataset.copyText || '');
+    if (navigator.clipboard && txt) navigator.clipboard.writeText(txt).catch(() => {});
+    const old = b.textContent;
+    b.textContent = '已复制';
+    setTimeout(() => { b.textContent = old; }, 1500);
+  };
 }
 
 // Filters state (zero dropdowns)
@@ -3855,7 +4004,7 @@ function applyHashRoute() {
   }
   if (h.startsWith('view=')) {
     const v = h.slice(5);
-    if (['digest', 'radar', 'funding', 'watched', 'sources', 'settings'].includes(v)) {
+    if (['digest', 'radar', 'funding', 'watched', 'sources', 'agent', 'settings'].includes(v)) {
       switchView(v, { keepHash: true });
     }
   }
@@ -3879,14 +4028,171 @@ def render_html(payload):
     return HTML_TEMPLATE.replace("__ATLAS_DATA__", safe_json)
 
 
-def export_dashboard(db, html_out=DEFAULT_HTML, json_out=DEFAULT_EXPORT_JSON):
-    """Export SQLite payload to JSON and render zero-login public radar.html."""
+def _parse_rfc822_date(iso_str):
+    """Convert ISO timestamp/date to RFC-822 string for RSS 2.0 pubDate."""
+    raw = (iso_str or "").strip()
+    dt = None
+    try:
+        if len(raw) == 10:
+            dt = datetime.fromisoformat(raw + "T08:30:00+08:00")
+        elif raw:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        dt = None
+    if dt is None:
+        dt = datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return format_datetime(dt.astimezone(timezone.utc), usegmt=True)
+
+
+def export_agent_bundle(payload, out_dir, base_url="https://atlas.zhang.sarl"):
+    """Generate static AI/Agent/RSS discovery endpoints alongside public radar HTML."""
+    base = base_url.rstrip("/")
+    out = Path(out_dir)
+    for sub in ("skill", "digests", "api", "agent"):
+        (out / sub).mkdir(parents=True, exist_ok=True)
+
+    digests = payload.get("digests") or {}
+    latest_week = (digests.get("week") or [{}])[0]
+    latest_week_key = latest_week.get("period_key") or "暂无"
+
+    # 1. llms.txt
+    llms_txt = "\n".join([
+        "# 投迹 · Venture Atlas",
+        "",
+        "> 早期 AI 硬件与 AI 应用投研雷达 + 一级市场融资脉搏（匿名只读、无需 API Key）。",
+        f"> 更新节奏：每天 08:30 更新日报与项目库，每周一 09:00 定稿周报，每月 1 日 09:15 定稿月报。",
+        f"> 当前快照：{len(payload.get('projects') or [])} 家公司 · {len((payload.get('funding') or {}).get('events') or [])} 笔融资 · 最新周报 `{latest_week_key}` · 生成于 {payload.get('generated_at', '')}",
+        "",
+        "## 推荐读取方式",
+        f"- Agent Skill 规范：{base}/skill/SKILL.md",
+        f"- 最新周报（纯 Markdown，最省 Token）：{base}/digests/week-latest.md",
+        f"- 最新日报（纯 Markdown）：{base}/digests/day-latest.md",
+        f"- 最新月报（纯 Markdown）：{base}/digests/month-latest.md",
+        f"- 多期简报结构化 JSON：{base}/api/digests.json",
+        f"- 全量项目、融资与公开信源 JSON：{base}/api/latest.json",
+        f"- RSS 2.0 订阅源（日/周/月简报）：{base}/feed.xml",
+        "",
+        "## 主要数据结构（api/latest.json）",
+        "- `projects[]`: `id`, `name`, `domain`（AI 硬件 | AI 应用）, `sub_sector`（8 个受控细分）, `entity_type`（创业团队 | 大厂新品 | 个人开源）, `market`（中国 | 美国 | 海外其他）, `one_liner`, `lead`, `open_question`, `has_funding`, `sources[]`, `signals[]`",
+        "- `funding.events[]`: `project_id`, `project_name`, `sub_sector`, `market`, `signal_date`, `round`, `amount_raw`, `investors[]`, `summary`, `evidence_url`, `source`",
+        "- `digests.week[] / .day[] / .month[]`: `period_key`, `period_label`, `title`, `summary`, `funding_summary`, `metrics`, `sections`（含 `headline`, `themes[]`, `capital_takeaway`, `big_tech_moves`, `watch_questions`）, `markdown`",
+        "",
+        "## 使用边界",
+        "- 仅包含公开报道的结构化提炼与原文外链（`evidence_url`），不分发第三方文章正文；金额保持原文口径，引用时请保留对应公司链接或来源出处。",
+        "",
+    ])
+    (out / "llms.txt").write_text(llms_txt, encoding="utf-8")
+
+    # 2. skill/SKILL.md
+    skill_md = "\n".join([
+        "---",
+        "name: venture-atlas",
+        "description: Query Venture Atlas (投迹) for early-stage AI hardware and AI application startups, primary-market funding events, and thematic daily/weekly/monthly investment digests (anonymous read-only, no API key).",
+        "---",
+        "",
+        "# 投迹（Venture Atlas）数据源使用指南",
+        "",
+        f"数据主页：{base}/ （全部公开接口匿名 HTTP GET 只读，无需 API Key）。",
+        "",
+        "## 按问题选择读取路径（优先读最轻的文件）",
+        "",
+        f"1. **看本周 / 本日 / 本月核心趋势、大厂动向或投资主线**：优先读取 `{base}/digests/week-latest.md`（或 `day-latest.md` / `month-latest.md`）。",
+        f"2. **跨多周比较结构变化、读取结构化主题 JSON**：读取 `{base}/api/digests.json`。",
+        f"3. **按细分赛道、地域（中国/美国/海外其他）、融资轮次或投资方筛选具体公司**：读取 `{base}/api/latest.json`（过滤 `projects[]` 与 `funding.events[]`）。",
+        f"4. **不确定字段含义时**：先查看 `{base}/llms.txt`。",
+        "",
+        "## 回答规范",
+        "",
+        "- 严格基于拉取到的字段作答，不要编造未披露的融资金额或投资方；`amount_raw` 保留原文写法。",
+        "- 提到具体公司或融资事件时，附上 `{base}/#company=<project_id>` 或原文 `evidence_url` 方便用户核验。",
+        "- 提到某期周报时，可附上 `{base}/#digest=week:<period_key>` 直达链接。",
+        "",
+    ])
+    (out / "skill" / "SKILL.md").write_text(skill_md, encoding="utf-8")
+
+    # 3. digests/*-latest.md
+    for pt in ("week", "day", "month"):
+        lst = digests.get(pt) or []
+        md_text = lst[0].get("markdown") if lst else f"# 暂无{pt}简报\n"
+        (out / "digests" / f"{pt}-latest.md").write_text(md_text or "", encoding="utf-8")
+
+    # 4. api/latest.json & api/digests.json
+    (out / "api" / "latest.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    digests_doc = {
+        "base_url": base,
+        "generated_at": payload.get("generated_at"),
+        "digests": digests,
+    }
+    (out / "api" / "digests.json").write_text(json.dumps(digests_doc, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # 5. feed.xml (RSS 2.0)
+    feed_entries = []
+    for pt, limit_n in (("week", 6), ("month", 3), ("day", 6)):
+        for d in (digests.get(pt) or [])[:limit_n]:
+            feed_entries.append((d.get("created_at") or "", pt, d))
+    feed_entries.sort(key=lambda x: (x[2].get("period_key") or "", x[0]), reverse=True)
+    rss_items = []
+    for c_at, pt, d in feed_entries[:15]:
+        pkey = d.get("period_key") or ""
+        link = f"{base}/#digest={pt}:{pkey}"
+        sec = d.get("sections") or {}
+        parts = []
+        if sec.get("headline"):
+            parts.append(f"核心判断：{sec['headline']}")
+        if d.get("summary"):
+            parts.append(d["summary"])
+        if d.get("funding_summary"):
+            parts.append(d["funding_summary"])
+        desc = "\n\n".join(parts) or d.get("title") or ""
+        rss_items.append(
+            "  <item>\n"
+            f"    <title>{xml_escape(d.get('title') or pkey)}</title>\n"
+            f"    <link>{xml_escape(link)}</link>\n"
+            f"    <guid isPermaLink=\"false\">{xml_escape(f'atlas:{pt}:{pkey}')}</guid>\n"
+            f"    <pubDate>{xml_escape(_parse_rfc822_date(c_at))}</pubDate>\n"
+            f"    <description>{xml_escape(desc)}</description>\n"
+            "  </item>"
+        )
+    rss_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0">\n'
+        '<channel>\n'
+        f'  <title>{xml_escape("投迹 · Venture Atlas 简报订阅")}</title>\n'
+        f'  <link>{xml_escape(base + "/")}</link>\n'
+        f'  <description>{xml_escape("早期 AI 硬件与应用投研雷达 · 日报 / 周报 / 月报")}</description>\n'
+        '  <language>zh-cn</language>\n'
+        f'  <lastBuildDate>{xml_escape(_parse_rfc822_date(payload.get("generated_at")))}</lastBuildDate>\n'
+        + "\n".join(rss_items)
+        + "\n</channel>\n</rss>\n"
+    )
+    (out / "feed.xml").write_text(rss_xml, encoding="utf-8")
+
+    # 6. /agent direct entry page
+    agent_html = (
+        '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+        '<meta http-equiv="refresh" content="0;url=/#view=agent">'
+        '<title>把投迹接进你的 AI · Venture Atlas</title>'
+        '</head><body><script>location.replace("/#view=agent");</script>'
+        '<p><a href="/#view=agent">前往投迹 Agent 接入说明</a></p></body></html>\n'
+    )
+    (out / "agent" / "index.html").write_text(agent_html, encoding="utf-8")
+
+
+def export_dashboard(db, html_out=DEFAULT_HTML, json_out=DEFAULT_EXPORT_JSON, agent_dir=None, base_url="https://atlas.zhang.sarl"):
+    """Export SQLite payload to JSON, render public radar.html, and optionally emit static Agent/RSS bundle."""
     payload = build_export_payload(db, mode="public")
     json_out.parent.mkdir(parents=True, exist_ok=True)
     json_out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     html_text = render_html(payload)
     html_out.parent.mkdir(parents=True, exist_ok=True)
     html_out.write_text(html_text, encoding="utf-8")
+    if agent_dir is not None:
+        ad = Path(agent_dir)
+        ad.mkdir(parents=True, exist_ok=True)
+        (ad / "index.html").write_text(html_text, encoding="utf-8")
+        export_agent_bundle(payload, ad, base_url=base_url)
     return {
         "projects": len(payload["projects"]),
         "funding_events": len(payload["funding"]["events"]),
@@ -4014,6 +4320,8 @@ def main():
     a = sub.add_parser("export", help="导出数据并生成公开静态版 pilot/radar.html")
     a.add_argument("--out", type=Path, default=DEFAULT_HTML)
     a.add_argument("--json-out", type=Path, default=DEFAULT_EXPORT_JSON)
+    a.add_argument("--agent-dir", type=Path, default=None, help="同步导出静态站点及 llms.txt / skill / rss / api 包目录")
+    a.add_argument("--base-url", default="https://atlas.zhang.sarl")
 
     a = sub.add_parser("serve", help="启动本地自用工作台（实时写入 SQLite，免登录）")
     a.add_argument("--port", type=int, default=8765)
@@ -4059,7 +4367,7 @@ def main():
         reset_cards(db)
         print("已清空 projects 和 signals。")
     elif args.command == "export":
-        print(dump_json(export_dashboard(db, html_out=args.out, json_out=args.json_out)))
+        print(dump_json(export_dashboard(db, html_out=args.out, json_out=args.json_out, agent_dir=args.agent_dir, base_url=args.base_url)))
     elif args.command == "stats":
         print_stats(db)
     elif args.command == "import-feedback":

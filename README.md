@@ -2,14 +2,15 @@
 
 面向早期投资研究者的 **AI 硬件与 AI 应用早期项目雷达 + 一级市场资金动向观测台**。
 
-[打开公开只读看板（`https://atlas.zhang.sarl/`）](https://atlas.zhang.sarl/) 或本地离线预览 [pilot/radar.html](pilot/radar.html)；运行 `python3 radar.py serve` 打开本地自用工作台（`http://127.0.0.1:8765/`，所有关注、已读、标噪、备注、1 页初筛备忘录与链接剪藏实时直写 SQLite，无需账号登录）。
+[打开公开只读看板（`https://atlas.zhang.sarl/`）](https://atlas.zhang.sarl/) · [Agent 接入说明（`https://atlas.zhang.sarl/agent`）](https://atlas.zhang.sarl/agent) · 本地离线预览 [pilot/radar.html](pilot/radar.html)；运行 `python3 radar.py serve` 打开本地自用工作台（`http://127.0.0.1:8765/`，所有关注、跟进、标噪、备注、1 页初筛备忘录与链接剪藏实时直写 SQLite，无需账号登录）。
 
-支持 URL Hash 直达分享：`#digest=week:2026-W50`、`#company=<id>`、`#view=funding`。
+支持 URL Hash 直达分享：`#digest=week:2026-W50`、`#company=<id>`、`#view=agent`、`#view=funding`；开放静态接入：`llms.txt` · `skill/SKILL.md` · `feed.xml` · `api/latest.json` · `digests/week-latest.md`。
 
 ## 核心设计
 
 - **日 / 周 / 月简报（默认入口）**：自动聚合每日、每周、每月新增公司与融资脉冲，标出「本期重点」与可解释理由，支持一键复制 Markdown 贴入飞书 / Notion。
-- **AIHOT 式零下拉交互 × GoalCal 极简视觉**：取消全部 `<select>` 下拉框，采用全局搜索 + 横向筛选胶囊 + 点击标签反选 + 按日期分组时间流 + 未读筛选 + 卡片/紧凑双视图；点击任意公司卡片或资金表公司名，右侧滑出**公司档案抽屉**，支持按需生成「1 页初筛备忘录（含约聊 5 问）」。
+- **AIHOT 式零下拉交互 × GoalCal 极简视觉**：取消全部 `<select>` 下拉框，采用全局搜索 + 横向筛选胶囊 + 点击标签反选 + 按日期分组时间流 + 卡片/紧凑双视图；点击任意公司卡片或资金表公司名，右侧滑出**公司档案抽屉**，支持按需生成「1 页初筛备忘录（含约聊 5 问）」。
+- **零成本 AI / RSS 开放数据接入**：公开站点同步提供 **Agent Skill**（`/skill/SKILL.md` + `/llms.txt`）、**RSS 2.0**（`/feed.xml`）和 **静态 JSON / Markdown**（`/api/latest.json`、`/api/digests.json`、`/digests/week-latest.md`），匿名只读免 Key。
 - **17 个内置信源（8 中文 + 9 海外）+ 微信 RSS 扩展**。内置覆盖 TechCrunch AI、SiliconANGLE、Tech.eu、Crunchbase News、Product Hunt、YC Launches、Show HN、Hackster.io、The Robot Report、投资界、投中网、极客公园、量子位、爱范儿、雷峰网、钛媒体、少数派。微信公众号可通过 WechRss 订阅，或用 `radar.py add <url>` 单篇收录。 [接入说明](docs/wechat-sources.md)
 
 ## DeepSeek / LLM 配置（`.env`）

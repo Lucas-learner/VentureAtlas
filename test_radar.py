@@ -527,6 +527,71 @@ class RadarTests(unittest.TestCase):
         self.assertEqual([c["id"] for c in sanitized["themes"][0]["companies"]], [pids["RoboArm"]])
         self.assertEqual([c["id"] for c in sanitized["big_tech_moves"]["companies"]], [pids["BigTech Ear"]])
 
+    def test_export_agent_bundle(self):
+        import xml.etree.ElementTree as ET
+
+        card = {
+            "project_name": "HoloArm",
+            "aliases": [],
+            "canonical_url": "https://holoarm.local",
+            "domain": "AI 硬件",
+            "sub_sector": "具身与机器人",
+            "entity_type": "创业团队",
+            "market": "中国",
+            "one_liner": "面向产线的柔性装配机械臂",
+            "lead": "通过力控传感器完成精密插接，已在消费电子厂验证。",
+            "signal_date": "2026-12-09",
+            "signal_type": "融资动态",
+            "signal_summary": "完成天使轮数千万元融资。",
+            "evidence_label": "硬氪报道",
+            "open_question": "大批量良率待核验。",
+            "funding": {"round": "天使轮", "amount_raw": "数千万元", "investors": ["某基金"], "summary": "柔性装配机械臂"},
+        }
+        radar.upsert_enriched_project(self.db, "https://mp.weixin.qq.com/s/test", "硬氪", "https://mp.weixin.qq.com/s/test", card)
+        radar.generate_digests(self.db, period="all", use_llm=False)
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            html_out = td_path / "radar.html"
+            json_out = td_path / "radar.json"
+            dist_dir = td_path / "dist"
+            radar.export_dashboard(self.db, html_out=html_out, json_out=json_out, agent_dir=dist_dir)
+
+            for rel in (
+                "index.html",
+                "agent/index.html",
+                "llms.txt",
+                "skill/SKILL.md",
+                "digests/week-latest.md",
+                "digests/day-latest.md",
+                "digests/month-latest.md",
+                "api/latest.json",
+                "api/digests.json",
+                "feed.xml",
+            ):
+                p = dist_dir / rel
+                self.assertTrue(p.exists(), f"Missing {rel}")
+                self.assertTrue(p.read_text(encoding="utf-8").strip(), f"Empty {rel}")
+
+            rss_root = ET.fromstring((dist_dir / "feed.xml").read_text(encoding="utf-8"))
+            items = rss_root.findall("./channel/item")
+            self.assertTrue(len(items) >= 3)
+
+            latest_json = json.loads((dist_dir / "api/latest.json").read_text(encoding="utf-8"))
+            self.assertEqual(latest_json["mode"], "public")
+            self.assertEqual(latest_json["llm_summary"], [])
+            for src_entry in latest_json["sources"]:
+                self.assertEqual(set(src_entry.keys()), {"source", "kind", "group", "enriched_projects"})
+
+            skill_txt = (dist_dir / "skill/SKILL.md").read_text(encoding="utf-8")
+            self.assertTrue(skill_txt.startswith("---\nname: venture-atlas\n"))
+            self.assertIn("https://atlas.zhang.sarl/", skill_txt)
+
+            html_txt = (dist_dir / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("<select", html_txt)
+            self.assertIn("view-agent", html_txt)
+            self.assertIn("把投迹接进你的 AI", html_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

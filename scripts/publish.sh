@@ -10,10 +10,8 @@ if [[ ! -f "$DEPLOY_SCRIPT" ]]; then
   DEPLOY_SCRIPT="$HOME/.agents/skills/zhang-sarl-deploy/scripts/deploy-static.sh"
 fi
 
-python3 radar.py export --out pilot/radar.html
-
 rm -rf var/dist
 mkdir -p var/dist
-cp pilot/radar.html var/dist/index.html
+python3 radar.py export --out pilot/radar.html --agent-dir var/dist --base-url https://atlas.zhang.sarl
 
 bash "$DEPLOY_SCRIPT" atlas "$ROOT/var/dist"
