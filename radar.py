@@ -2915,7 +2915,7 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .nav-quiet:hover { color: var(--ink); background: var(--nav-hover); }
 .nav-quiet.active { color: var(--ink); background: var(--nav-active); font-weight: 550; }
 .err-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger-ink); display: inline-block; }
-.main { padding: 28px 36px 64px; max-width: 1060px; width: 100%; }
+.main { padding: 28px 36px 28px; max-width: 1060px; width: 100%; min-height: 100dvh; display: flex; flex-direction: column; }
 .search-wrap { position: relative; max-width: 860px; margin-bottom: 14px; }
 .search-input {
   width: 100%; height: 40px; border-radius: 999px; background: var(--surface);
@@ -3090,7 +3090,7 @@ tr:last-child td { border-bottom: 0; }
 .setting-title { font-size: 14px; font-weight: 600; }
 .setting-desc { font-size: 12.5px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
-.public-foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); max-width: 860px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.public-foot { margin-top: auto; padding-top: 24px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); max-width: 860px; width: 100%; }
 .agent-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 860px; margin: 14px 0; }
 .agent-tab {
   text-align: left; padding: 13px 15px; border-radius: var(--radius);
@@ -3491,12 +3491,6 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
 
     <footer class="public-foot">
       <span>投迹 · 公开信源整理，仅供参考</span>
-      <span>
-        <button class="link-btn" id="foot-agent-btn" style="font-weight:500;color:var(--muted)">Agent</button> ·
-        <a href="/llms.txt" target="_blank" rel="noopener">llms.txt</a> ·
-        <a href="/api/latest.json" target="_blank" rel="noopener">JSON</a> ·
-        <a href="/feed.xml" target="_blank" rel="noopener">RSS</a>
-      </span>
     </footer>
   </main>
 </div>
@@ -3695,7 +3689,6 @@ function switchView(v, opts = {}) {
 for (const b of document.querySelectorAll('[data-view]')) {
   b.onclick = () => switchView(b.dataset.view);
 }
-document.getElementById('foot-agent-btn').onclick = () => switchView('agent');
 
 for (const b of document.querySelectorAll('#agent-tabs [data-atab]')) {
   b.onclick = () => {
