@@ -2714,13 +2714,8 @@ tr:last-child td { border-bottom: 0; }
     <section id="view-agent" hidden>
       <div class="page-head">
         <h1>把投迹接进你的 AI</h1>
-        <div class="pills">
-          <span class="pill pill-soft">匿名只读</span>
-          <span class="pill pill-soft">无需 Key</span>
-          <span class="pill pill-soft">每日 08:30 更新</span>
-        </div>
       </div>
-      <p class="meta" style="margin:-6px 0 6px;font-size:13.5px;max-width:860px">三种方式读取同一份数据（早期 AI 硬件与应用项目、融资脉搏、日/周/月主题简报），按你使用的工具任选其一即可。</p>
+      <p class="meta" style="margin:-6px 0 6px;font-size:13.5px;max-width:860px">匿名只读、免 Key，每日 08:30 更新。按工具任选一种：</p>
       <div class="agent-tabs" id="agent-tabs">
         <button class="agent-tab" data-atab="skill" aria-pressed="true">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><strong style="font-size:14.5px">Agent Skill</strong><span class="pill pill-feat">推荐</span></div>
@@ -2807,13 +2802,13 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
         </div>
       </div>
 
-      <p class="meta" style="max-width:860px;line-height:1.6">说明：全部接口匿名只读、不收取费用，仅输出结构化提炼与原文外链，不分发第三方正文。当前不单独维护远程 MCP 服务，以上三种静态方式已覆盖主流 Agent 与工作流。</p>
+      <p class="meta" style="max-width:860px">仅输出结构化摘要与原文外链，不分发第三方全文。</p>
     </section>
 
     <footer class="public-foot">
-      <span>投迹 Venture Atlas · 基于公开科技媒体与一级市场信源自动整理，仅供参考，不构成投资建议</span>
+      <span>投迹 · 公开信源整理，仅供参考</span>
       <span>
-        <button class="link-btn" id="foot-agent-btn" style="font-weight:500;color:var(--muted)">Agent 接入</button> ·
+        <button class="link-btn" id="foot-agent-btn" style="font-weight:500;color:var(--muted)">Agent</button> ·
         <a href="/llms.txt" target="_blank" rel="noopener">llms.txt</a> ·
         <a href="/api/latest.json" target="_blank" rel="noopener">JSON</a> ·
         <a href="/feed.xml" target="_blank" rel="noopener">RSS</a>
