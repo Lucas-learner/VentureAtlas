@@ -3396,8 +3396,9 @@ tr:last-child td { border-bottom: 0; }
         <button class="chip" data-idom="AI 硬件" aria-pressed="false">AI 硬件</button>
         <button class="chip" data-idom="AI 应用" aria-pressed="false">AI 应用</button>
       </div>
-      <div class="sub-bar" style="margin-bottom:12px;max-width:960px">
+      <div class="sub-bar" style="margin-bottom:12px;max-width:960px;justify-content:flex-start;gap:10px">
         <input id="inv-page-search" type="search" placeholder="搜索投资机构（如 a16z / 红杉中国 / Sequoia / 高瓴 / 奇绩）" style="max-width:380px;width:100%;height:36px;border-radius:999px;padding:0 14px;font-size:13px;border:1px solid var(--line-strong);background:var(--surface);outline:none">
+        <button id="inv-back-btn" class="btn-xs" style="height:36px;padding:0 14px;border-radius:999px;white-space:nowrap" hidden>← 返回机构榜单</button>
       </div>
       <div id="inv-detail-wrap" hidden>
         <div id="inv-detail-profile" class="investor-card"></div>
@@ -4743,7 +4744,6 @@ function renderInvestors() {
           <span class="investor-card-title">${esc(state.isel)}</span>
           <span class="meta" style="margin-left:8px">共出手 <strong>${deals.length}</strong> 笔 · 活跃区间 ${esc(span)}</span>
         </div>
-        <button id="inv-clear-detail" class="btn-xs">← 返回机构榜单</button>
       </div>
       <div class="investor-card-rows">
         <div class="pills"><span class="meta">赛道偏好：</span>${secTop.map(([k, v]) => `<span class="pill pill-soft">${esc(k)} · ${v}</span>`).join('') || '<span class="meta">暂无</span>'}</div>
@@ -4752,11 +4752,6 @@ function renderInvestors() {
         ${coTop.length ? `<div class="pills"><span class="meta">常联合出手：</span>${coTop.map(([k, v]) => `<button class="pill pill-soft pill-btn" data-co-inv="${esc(k)}">${esc(k)} · ${v}</button>`).join('')}</div>` : ''}
       </div>
     `;
-    document.getElementById('inv-clear-detail').onclick = () => {
-      state.isel = '';
-      try { history.replaceState(null, '', '#view=investors'); } catch {}
-      renderInvestors();
-    };
     for (const b of profEl.querySelectorAll('[data-co-inv]')) {
       b.onclick = () => openInvestor(b.dataset.coInv);
     }
