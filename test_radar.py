@@ -220,6 +220,27 @@ class RadarTests(unittest.TestCase):
                 cfg_an = radar.resolve_llm_config("screen")
                 self.assertEqual((cfg_an["provider"], cfg_an["protocol"]), ("anthropic", "anthropic"))
 
+            # Comma-separated fallback chain: kimi -> deepseek on quota error
+            chain_env = {
+                "ATLAS_LLM_PROVIDER": "kimi,deepseek",
+                "ATLAS_LLM_MODEL": "deepseek-flash",
+                "DEEPSEEK_API_KEY": "sk-ds-test",
+                "ANTHROPIC_API_KEY": "sk-an-test",
+                "ANTHROPIC_BASE_URL": "https://api.kimi.com/coding/",
+            }
+            radar._EXHAUSTED_PROVIDERS.clear()
+            with patch.dict(os.environ, chain_env, clear=True):
+                chain = radar.resolve_llm_chain("screen")
+                self.assertEqual([(c["provider"], c["model"]) for c in chain], [("anthropic", "kimi-for-coding"), ("deepseek", "deepseek-flash")])
+                err_resp = subprocess.CompletedProcess([], 0, stdout=json.dumps({"type": "error", "error": {"type": "rate_limit_error", "message": "quota exceeded"}}).encode("utf-8"), stderr=b"")
+                ok_resp = subprocess.CompletedProcess([], 0, stdout=json.dumps({"choices": [{"message": {"content": '{"ok": true}'}}], "usage": {"prompt_tokens": 10, "completion_tokens": 5}}).encode("utf-8"), stderr=b"")
+                with patch("subprocess.run", side_effect=[err_resp, ok_resp]):
+                    parsed, meta = radar._call_llm_http("screen", "sys", "usr", items_count=1)
+                self.assertEqual(parsed, {"ok": True})
+                self.assertEqual(meta["model"], "deepseek-flash")
+                self.assertIn("anthropic", radar._EXHAUSTED_PROVIDERS)
+            radar._EXHAUSTED_PROVIDERS.clear()
+
     def test_entity_merge_media_guard_and_idempotency(self):
         card1 = {
             "project_name": "Kestrel Bot",

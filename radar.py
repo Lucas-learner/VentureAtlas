@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import sqlite3
 import subprocess
+import threading
 import time
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
@@ -881,9 +882,60 @@ def load_dotenv(path=ENV_FILE):
             os.environ.setdefault(k, v)
 
 
-def resolve_llm_config(stage="enrich"):
-    """Resolve LLM API protocol, endpoint, key, and model (DeepSeek-first in auto mode)."""
+_LLM_FALLBACK_LOCK = threading.Lock()
+_EXHAUSTED_PROVIDERS = set()
+_QUOTA_ERROR_MARKERS = (
+    "rate_limit",
+    "rate limit",
+    "quota",
+    "insufficient",
+    "balance",
+    "limit_exceeded",
+    "limit exceeded",
+    "usage limit",
+    "billing",
+    "429",
+    "402",
+    "overloaded",
+    "credit",
+    "exhausted",
+)
+
+
+def _normalize_provider_name(name):
+    n = (name or "").strip().lower()
+    return "anthropic" if n == "kimi" else n
+
+
+def _is_quota_or_rate_error(exc):
+    msg = str(exc).lower()
+    return any(m in msg for m in _QUOTA_ERROR_MARKERS)
+
+
+def resolve_llm_chain(stage="enrich"):
+    """Return ordered list of LLM provider configs (supports comma-separated fallback, e.g. 'kimi,deepseek')."""
     pref = (os.environ.get("ATLAS_LLM_PROVIDER") or "auto").strip().lower()
+    if "," in pref:
+        chain = []
+        for part in pref.split(","):
+            p = _normalize_provider_name(part)
+            if not p:
+                continue
+            try:
+                chain.append(resolve_llm_config(stage, provider_override=p))
+            except RuntimeError:
+                continue
+        if not chain:
+            raise RuntimeError(f"ATLAS_LLM_PROVIDER={pref} 中没有可用的 API Key")
+        return chain
+    return [resolve_llm_config(stage)]
+
+
+def resolve_llm_config(stage="enrich", provider_override=None):
+    """Resolve LLM API protocol, endpoint, key, and model (DeepSeek-first in auto mode)."""
+    pref = _normalize_provider_name(provider_override or os.environ.get("ATLAS_LLM_PROVIDER") or "auto")
+    if "," in pref:
+        pref = _normalize_provider_name(pref.split(",", 1)[0])
     ds_key = (os.environ.get("DEEPSEEK_API_KEY") or "").strip()
     oa_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
     an_key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
@@ -908,12 +960,15 @@ def resolve_llm_config(stage="enrich"):
             raise RuntimeError("缺少 DEEPSEEK_API_KEY 环境变量")
         base = (os.environ.get("DEEPSEEK_BASE_URL") or "https://api.deepseek.com").strip().rstrip("/")
         endpoint = base if base.endswith("/chat/completions") else (base + "/chat/completions")
+        ds_model = (os.environ.get("ATLAS_DEEPSEEK_MODEL") or "").strip()
+        if not ds_model:
+            ds_model = override_model if (override_model and "kimi" not in override_model.lower()) else "deepseek-flash"
         return {
             "protocol": "openai",
             "provider": "deepseek",
             "endpoint": endpoint,
             "api_key": ds_key,
-            "model": override_model or "deepseek-flash",
+            "model": ds_model,
         }
     if provider == "openai":
         if not oa_key:
@@ -932,19 +987,21 @@ def resolve_llm_config(stage="enrich"):
         if not base or not an_key:
             raise RuntimeError("缺少 ANTHROPIC_BASE_URL 或 ANTHROPIC_API_KEY 环境变量")
         endpoint = base + ("/messages" if base.endswith("/v1") else "/v1/messages")
+        an_model = (os.environ.get("ATLAS_ANTHROPIC_MODEL") or "").strip()
+        if not an_model:
+            an_model = override_model if (override_model and not override_model.lower().startswith("deepseek")) else "kimi-for-coding"
         return {
             "protocol": "anthropic",
             "provider": "anthropic",
             "endpoint": endpoint,
             "api_key": an_key,
-            "model": override_model or "kimi-for-coding",
+            "model": an_model,
         }
     raise ValueError(f"不支持的 LLM 提供商: {provider}")
 
 
-def _call_llm_http(stage, system_prompt, user_prompt, items_count=1, max_tokens=4096):
-    """Execute DeepSeek/OpenAI or Anthropic-compatible LLM HTTP request (thread-safe, no DB access)."""
-    cfg = resolve_llm_config(stage)
+def _call_llm_http_single(cfg, stage, system_prompt, user_prompt, items_count=1, max_tokens=4096):
+    """Execute a single LLM HTTP request against one resolved provider config."""
     model = cfg["model"]
     endpoint = cfg["endpoint"]
     key = cfg["api_key"]
@@ -1027,6 +1084,35 @@ def _call_llm_http(stage, system_prompt, user_prompt, items_count=1, max_tokens=
         }
         exc.llm_meta = meta
         raise
+
+
+def _call_llm_http(stage, system_prompt, user_prompt, items_count=1, max_tokens=4096):
+    """Execute LLM HTTP request with optional comma-separated provider fallback (e.g. kimi,deepseek)."""
+    chain = resolve_llm_chain(stage)
+    if len(chain) == 1:
+        return _call_llm_http_single(chain[0], stage, system_prompt, user_prompt, items_count=items_count, max_tokens=max_tokens)
+
+    with _LLM_FALLBACK_LOCK:
+        active = [c for c in chain if c["provider"] not in _EXHAUSTED_PROVIDERS]
+    if not active:
+        active = [chain[-1]]
+
+    last_exc = None
+    for idx, cfg in enumerate(active):
+        try:
+            return _call_llm_http_single(cfg, stage, system_prompt, user_prompt, items_count=items_count, max_tokens=max_tokens)
+        except Exception as exc:
+            last_exc = exc
+            has_next = (idx + 1) < len(active)
+            if has_next and _is_quota_or_rate_error(exc):
+                with _LLM_FALLBACK_LOCK:
+                    _EXHAUSTED_PROVIDERS.add(cfg["provider"])
+                print(dump_json({"llm_fallback": f"{cfg['provider']} 额度/限流触发，自动切换至 {active[idx + 1]['provider']}"}), flush=True)
+                continue
+            if has_next:
+                continue
+            raise
+    raise last_exc
 
 
 def _record_llm_run(db, meta):
