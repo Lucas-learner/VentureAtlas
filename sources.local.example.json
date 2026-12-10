@@ -1,8 +1,8 @@
 [
   {
-    "name": "微信公众号聚合(WeWe RSS)",
-    "kind": "atom",
+    "name": "公众号名称",
+    "kind": "rss",
     "group": "cn_wechat",
-    "url": "http://127.0.0.1:4000/feeds/all.atom"
+    "url": "http://127.0.0.1:8080/feeds/1.xml"
   }
 ]

@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS digests(
     highlights_json TEXT NOT NULL,
     funding_summary TEXT NOT NULL,
     metrics_json TEXT NOT NULL,
+    sections_json TEXT NOT NULL DEFAULT '{}',
     markdown TEXT NOT NULL,
     created_at TEXT NOT NULL,
     PRIMARY KEY(period_type, period_key)
@@ -246,6 +247,10 @@ def ensure_schema(db):
                 )
         elif "is_read" not in fb_cols:
             db.execute("ALTER TABLE feedback ADD COLUMN is_read INTEGER DEFAULT 0")
+
+        digest_cols = {r[1] for r in db.execute("PRAGMA table_info(digests)").fetchall()}
+        if "sections_json" not in digest_cols:
+            db.execute("ALTER TABLE digests ADD COLUMN sections_json TEXT NOT NULL DEFAULT '{}'")
 
 
 def fetch_url(url, max_time=20):
@@ -527,6 +532,31 @@ def parse_chinaventure_html(raw_html, fallback_date=None):
     return list(best_by_url.values())
 
 
+def parse_miracleplus_posts(raw_html, fallback_date=None):
+    """Read project and founder updates from MiraclePlus's public Jike profile."""
+    script = re.search(r'<script\b[^>]*\bid="__NEXT_DATA__"[^>]*>(.*?)</script>', raw_html, re.S)
+    if not script:
+        raise ValueError("奇绩创坛主页缺少公开动态数据")
+    posts = json.loads(script.group(1))["props"]["pageProps"]["posts"]
+    items = []
+    for post in posts:
+        link = post.get("linkInfo") or {}
+        title = " ".join((link.get("title") or "").split())
+        url = link.get("linkUrl") or ""
+        if not url.startswith("https://mp.weixin.qq.com/s"):
+            continue
+        if not re.search(r"项目名单|路演|产品日|创业日|Founder Story|创始人访谈|获[^，。]{0,20}融资|完成融资", title, re.I):
+            continue
+        items.append({
+            "url": url,
+            "title": title,
+            "published": normalize_date(post.get("createdAt"), fallback_date),
+            "summary": (post.get("content") or "").strip()[:600],
+            "extra": {},
+        })
+    return items
+
+
 def parse_source_payload(kind, raw_text, fallback_date=None):
     """Dispatch fetched source payload to the appropriate parser."""
     if kind in ("rss", "rss_paged", "atom"):
@@ -539,6 +569,8 @@ def parse_source_payload(kind, raw_text, fallback_date=None):
         return parse_pedaily_html(raw_text, fallback_date)
     if kind == "chinaventure_html":
         return parse_chinaventure_html(raw_text, fallback_date)
+    if kind == "miracleplus_posts":
+        return parse_miracleplus_posts(raw_text, fallback_date)
     raise ValueError(f"未知信源类型: {kind}")
 
 
@@ -586,7 +618,7 @@ def collect(db, source_filter=None, pages=1):
                     msg = f"第{idx+1}页停止: {str(exc)[:120]}"
                     break
                 if not items:
-                    if idx == 0:
+                    if idx == 0 and kind != "miracleplus_posts":
                         raise ValueError("解析结果为空，需检查信源格式")
                     break
                 new_on_page = 0
@@ -741,7 +773,7 @@ def _call_llm_http(stage, system_prompt, user_prompt, items_count=1, max_tokens=
 
     if protocol == "openai":
         headers = ["-H", "content-type: application/json", "-H", f"Authorization: Bearer {key}"]
-        payload = json.dumps({
+        req_body = {
             "model": model,
             "max_tokens": max_tokens,
             "temperature": 0.2,
@@ -749,7 +781,10 @@ def _call_llm_http(stage, system_prompt, user_prompt, items_count=1, max_tokens=
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-        }, ensure_ascii=False)
+        }
+        if stage in ("digest", "memo", "enrich"):
+            req_body["response_format"] = {"type": "json_object"}
+        payload = json.dumps(req_body, ensure_ascii=False)
     else:
         headers = [
             "-H", "content-type: application/json",
@@ -966,6 +1001,8 @@ def fetch_readable_context(raw_url, title, summary, extra):
             if len(text) > 120:
                 parts.append(f"[抓取正文 {u}]:\n{text}")
                 fetched_any = True
+            elif "mp.weixin.qq.com" in u:
+                parts.append("[微信原文页需在浏览器中打开，当前仅基于标题与摘要提炼]")
         except Exception as exc:
             parts.append(f"[抓取 {u} 失败: {str(exc)[:100]}]")
     return "\n\n".join(parts)[:6200], fetched_any
@@ -984,7 +1021,7 @@ ENRICH_SYSTEM = """你是服务早期投资团队的研究员，需要把原始�
    - `sub_sector` 必须严格从以下 8 项中选一项：
      AI 硬件：`具身与机器人` / `穿戴与随身硬件` / `世界模型与物理AI` / `端侧与智能设备`
      AI 应用：`企业工作流Agent` / `垂直行业应用` / `Agent安全与配套` / `消费与内容应用`
-5. **禁止编造**：`canonical_url` 仅填写原文明确提及的公司**独立官网或 GitHub 仓库**（严禁填写 TechCrunch/Tech.eu/Product Hunt/YC/HN/投中网/微信/推特等媒体或社区帖子链接），没有则留空 `""`；未提及金额填 `"未披露"`。若读完发现非目标项目，将 `skip_after_reading` 设为 true。
+5. **禁止编造**：`canonical_url` 仅填写原文明确提及的公司**独立官网或 GitHub 仓库**（严禁填写 TechCrunch/Tech.eu/Product Hunt/YC/HN/投中网/微信/推特等媒体或社区帖子链接），没有则留空 `""`；未提及金额填 `"未披露"`。若只有标题可用（正文不可读）且标题未明确指出具体公司或产品名（例如仅写“某触觉手套公司”“这家机器人企业”等匿名表述），或读完发现非目标项目，将 `skip_after_reading` 设为 `true`，并在 `skip_reason` 写明“标题未具名且正文不可读”或具体原因，严禁自造占位名称。
 
 只输出单个合法 JSON 对象：
 {
@@ -1349,6 +1386,36 @@ DIGEST_SYSTEM = """你是早期科技投资团队的研究主编，请把本期�
 2. 请使用输入中的 `period_label`（如“12月7日–12月13日”）来称呼时间范围，不要写“第50周”之类不直观的周次编号。
 3. 输出单个合法 JSON 对象：{"summary": "2-3句（90-150字）本期重点观察，点出硬件/应用主线特征与资金流向重点"}"""
 
+WEEKLY_DIGEST_SYSTEM = """你是早期硬科技与 AI 应用基金的研究主编，请站在投资合伙人周会视角撰写本周/本月的《投迹产业研究简报》，核心是以「产业主线、竞争格局分化、资金流向与大厂挤压/留白」为主体，公司仅作为印证主线的案例出现（绝对不要逐个复述公司名单）。
+严格遵守：
+1. 所有事实、数字、公司名和 `id` 必须严格源于输入材料中的 `companies` 与 `funding` 列表，严禁编造任何金额、轮次、投资方或不存在的 `id`。
+2. 禁止在 `headline`、`summary`、`themes[].thesis` 中机械复述“本期共收录 X 家、硬件 Y 家、应用 Z 家”等总数流水账（这些数字已在顶部 KPI 卡片展示），请直接讲结构变化、技术/商业模式共性与赛道分化。
+3. 使用输入中的 `period_label`（如“12月7日–12月13日”）来称呼时间范围，不要使用 ISO 周编号。
+4. 按输入中的 `target_themes` 数量提炼跨公司主线：每条主线聚合 2–6 家最能印证该趋势的代表公司（`id` 与 `name` 原样取自输入，`role` 用 10–24 字说明它如何印证主线）。
+5. 仅当输入 `companies` 中确实包含 `entity_type == "大厂新品"` 的项目时填写 `big_tech_moves`；若无大厂新品，则 `big_tech_moves` 返回 `{"summary": "", "companies": []}`。
+6. 正文字符串内如需引号请使用中文引号 `“”` 或 `「」`（避免使用未转义英文双引号破坏 JSON），只输出单个合法 JSON 对象：
+{
+  "headline": "≤42字的一句话核心判断",
+  "summary": "2-3句（90-160字）编辑部总评，讲结构变化、技术/商业共性与资金焦点",
+  "themes": [
+    {
+      "title": "≤22字的主线标题（主题视角，不要只复述赛道名）",
+      "domain": "AI 硬件 | AI 应用 | 跨赛道",
+      "signal": "资金密集 | 密集发布 | 架构下沉 | 大厂切入 | 早期萌芽",
+      "thesis": "2-3句（80-140字）跨公司洞察、分化点与中美/初创大厂对比",
+      "companies": [
+        {"id": "输入project_id", "name": "公司名", "role": "10-24字说明它如何印证该主线"}
+      ]
+    }
+  ],
+  "capital_takeaway": "2-3句（70-130字）资金流向与阶段/地域结构解读",
+  "big_tech_moves": {
+    "summary": "1-2句（50-100字）大厂动向及对初创的挤压或留白；若输入无大厂新品则空字符串",
+    "companies": [{"id": "输入project_id", "name": "产品名", "role": "≤20字动向简述"}]
+  },
+  "watch_questions": ["2-3条下周具体投研/约聊研究问题（每条≤48字）"]
+}"""
+
 MEMO_SYSTEM = """你是服务早期投资团队的高级分析师，请为单个项目生成一份精炼的「1 页初筛备忘录」，帮助投资人决定是否约聊创始人。
 严格遵守：
 1. 所有事实必须源于输入材料；没有披露商业数据、定价或客户数时必须明确写“未披露/待核验”，严禁编造。
@@ -1400,6 +1467,236 @@ def _period_title(ptype, pkey):
     return f"投迹月报 · {label}"
 
 
+def _round_bucket(round_str):
+    """Map heterogeneous funding round names into 4 clean stage buckets."""
+    txt = (round_str or "").strip()
+    if re.search(r"收购|并购|\bacq\b|m&a", txt, re.I):
+        return "并购/未披露"
+    if re.search(r"seed|天使|种子|pre-a|pre-seed|pre\s+a|天使\+|种子\+", txt, re.I):
+        return "早期 (天使/种子/Pre-A)"
+    if re.search(r"\bseries\s*[ab]\b|(?<![a-z])[ab][+＋12]?\s*轮|pre-b", txt, re.I):
+        return "成长期 (A/B轮)"
+    if re.search(r"\bseries\s*[c-z]\b|[cdefg][+＋]?\s*轮|战略|ipo|定增|债务", txt, re.I):
+        return "中后期 (C轮+/战略)"
+    return "并购/未披露"
+
+
+def _build_fallback_sections(items, period_funding, metrics, ptype):
+    """Build deterministic thematic digest sections when LLM synthesis is skipped or fails."""
+    sector_rows = metrics.get("sector_breakdown") or []
+    top_sec_names = [row["sub_sector"] for row in sector_rows[:2]]
+    fund_sec_counts = Counter(e["sub_sector"] for e in period_funding).most_common(2)
+
+    if top_sec_names and fund_sec_counts:
+        headline = f"{'与'.join(top_sec_names)}供给活跃，资金聚焦{fund_sec_counts[0][0]}"
+    elif top_sec_names:
+        headline = f"本期活跃度集中于{'与'.join(top_sec_names)}"
+    else:
+        headline = "本期样本项目分布较分散，持续观察早期线索"
+
+    by_sec = defaultdict(list)
+    for p in items:
+        by_sec[p["sub_sector"]].append(p)
+
+    themes = []
+    target_n = 4 if len(items) >= 15 else (3 if len(items) >= 6 else 2)
+    for row in sector_rows[:target_n]:
+        sec = row["sub_sector"]
+        sec_items = sorted(
+            by_sec.get(sec, []),
+            key=lambda p: (
+                0 if p["entity_type"] == "创业团队" else 1,
+                0 if p.get("has_funding") else 1,
+                -int(p.get("source_count") or 1),
+                p.get("updated_at") or "",
+            ),
+        )
+        if not sec_items:
+            continue
+        startups_n = row.get("startup_count", 0)
+        fund_n = row.get("funding_count", 0)
+        dom = row.get("domain") or sec_items[0].get("domain") or "跨赛道"
+        signal = "资金密集" if fund_n >= 3 else ("大厂切入" if startups_n < len(sec_items) and (len(sec_items) - startups_n) >= 2 else ("密集发布" if len(sec_items) >= 4 else "早期萌芽"))
+        mkts = Counter(p.get("market") for p in sec_items if p.get("market")).most_common(2)
+        mkt_note = "、".join(f"{m}{c}家" for m, c in mkts)
+        thesis = (
+            f"{sec}方向在本期出现 {len(sec_items)} 个活跃样本（独立创业团队 {startups_n} 家"
+            + (f"，含 {fund_n} 笔融资" if fund_n else "")
+            + f"），地域集中在{mkt_note or '全球多地'}，代表产品切入{'硬件实体交付' if dom == 'AI 硬件' else '具体业务工作流'}。"
+        )
+        ev_companies = [
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "role": (p.get("one_liner") or p.get("lead") or "")[:24],
+            }
+            for p in sec_items[:4]
+        ]
+        themes.append({
+            "title": f"{sec}：{signal}",
+            "domain": dom if dom in ("AI 硬件", "AI 应用", "跨赛道") else "跨赛道",
+            "signal": signal,
+            "thesis": thesis,
+            "companies": ev_companies,
+        })
+
+    if period_funding:
+        round_str = "、".join(f"{k} {v}笔" for k, v in (metrics.get("round_breakdown") or [])[:3])
+        mkt_str = "、".join(f"{k} {v}家" for k, v in (metrics.get("market_breakdown") or [])[:3])
+        inv_list = metrics.get("top_investors") or []
+        inv_note = f"；活跃出现投资方包括{'、'.join(inv_list[:4])}" if inv_list else ""
+        capital_takeaway = (
+            f"样本内 {len(period_funding)} 笔融资按轮次分布为{round_str or '待披露'}，"
+            f"本期观测项目地域覆盖{mkt_str or '多市场'}{inv_note}。"
+        )
+    else:
+        mkt_str = "、".join(f"{k} {v}家" for k, v in (metrics.get("market_breakdown") or [])[:3])
+        capital_takeaway = f"本期样本暂未观测到新增披露融资，项目地域覆盖{mkt_str or '多市场'}，以产品发布与社区线索为主。"
+
+    big_tech_items = [p for p in items if p.get("entity_type") == "大厂新品"]
+    if big_tech_items:
+        bt_secs = "、".join(dict.fromkeys(p["sub_sector"] for p in big_tech_items[:3]))
+        big_tech_moves = {
+            "summary": f"本期共有 {len(big_tech_items)} 项大厂新品动向，集中在{bt_secs}，对独立创业团队的通用入口形成直接挤压。",
+            "companies": [
+                {"id": p["id"], "name": p["name"], "role": (p.get("one_liner") or p.get("sub_sector") or "")[:20]}
+                for p in big_tech_items[:5]
+            ],
+        }
+    else:
+        big_tech_moves = {"summary": "", "companies": []}
+
+    questions = []
+    seen_q = set()
+    for p in items:
+        if p.get("entity_type") != "创业团队":
+            continue
+        q = (p.get("open_question") or "").strip()
+        if q and q not in seen_q:
+            seen_q.add(q)
+            questions.append(f"{p['name']}：{q}"[:48])
+        if len(questions) >= 3:
+            break
+    if not questions and top_sec_names:
+        questions = [f"{top_sec_names[0]}方向本期新项目如何建立超越大厂入口的数据或供应链壁垒？"]
+
+    return {
+        "headline": headline[:45],
+        "themes": themes,
+        "capital_takeaway": capital_takeaway,
+        "big_tech_moves": big_tech_moves,
+        "watch_questions": questions,
+    }
+
+
+def _sanitize_digest_sections(raw_llm, items, period_funding, fallback):
+    """Validate LLM-synthesized sections against actual period companies and fill missing slots safely."""
+    if not isinstance(raw_llm, dict):
+        return fallback
+
+    by_id = {p["id"]: p for p in items}
+    by_name = {p["name"].strip().lower(): p for p in items if p.get("name")}
+    big_tech_ids = {p["id"] for p in items if p.get("entity_type") == "大厂新品"}
+
+    def _resolve_companies(raw_list, limit=6, only_ids=None):
+        resolved = []
+        seen = set()
+        if not isinstance(raw_list, list):
+            return resolved
+        for entry in raw_list:
+            if not isinstance(entry, dict):
+                continue
+            cid = str(entry.get("id") or "").strip()
+            cname = str(entry.get("name") or "").strip()
+            proj = by_id.get(cid) or by_name.get(cname.lower())
+            if not proj:
+                continue
+            if only_ids is not None and proj["id"] not in only_ids:
+                continue
+            if proj["id"] in seen:
+                continue
+            seen.add(proj["id"])
+            role = " ".join(str(entry.get("role") or "").split())[:36]
+            if not role:
+                role = (proj.get("one_liner") or proj.get("sub_sector") or "")[:24]
+            resolved.append({
+                "id": proj["id"],
+                "name": proj["name"],
+                "role": role,
+                "has_funding": bool(proj.get("has_funding")),
+                "sub_sector": proj.get("sub_sector") or "",
+            })
+            if len(resolved) >= limit:
+                break
+        return resolved
+
+    valid_domains = {"AI 硬件", "AI 应用", "跨赛道"}
+    valid_signals = {"资金密集", "密集发布", "架构下沉", "大厂切入", "早期萌芽"}
+
+    clean_themes = []
+    raw_themes = raw_llm.get("themes")
+    if isinstance(raw_themes, list):
+        for t in raw_themes[:5]:
+            if not isinstance(t, dict):
+                continue
+            title = " ".join(str(t.get("title") or "").split())[:32]
+            thesis = " ".join(str(t.get("thesis") or "").split())[:240]
+            comps = _resolve_companies(t.get("companies"), limit=6)
+            if not title or not thesis or not comps:
+                continue
+            dom = str(t.get("domain") or "").strip()
+            if dom not in valid_domains:
+                dom = "跨赛道"
+            sig = str(t.get("signal") or "").strip()
+            if sig not in valid_signals:
+                sig = "密集发布"
+            clean_themes.append({
+                "title": title,
+                "domain": dom,
+                "signal": sig,
+                "thesis": thesis,
+                "companies": comps,
+            })
+
+    if not clean_themes:
+        clean_themes = fallback.get("themes") or []
+
+    headline = " ".join(str(raw_llm.get("headline") or "").split())[:55] or fallback.get("headline", "")
+    capital_takeaway = " ".join(str(raw_llm.get("capital_takeaway") or "").split())[:240] or fallback.get("capital_takeaway", "")
+
+    if not big_tech_ids:
+        big_tech_moves = {"summary": "", "companies": []}
+    else:
+        raw_bt = raw_llm.get("big_tech_moves")
+        if isinstance(raw_bt, dict):
+            bt_sum = " ".join(str(raw_bt.get("summary") or "").split())[:200]
+            bt_comps = _resolve_companies(raw_bt.get("companies"), limit=5, only_ids=big_tech_ids)
+            if bt_sum and bt_comps:
+                big_tech_moves = {"summary": bt_sum, "companies": bt_comps}
+            else:
+                big_tech_moves = fallback.get("big_tech_moves", {"summary": "", "companies": []})
+        else:
+            big_tech_moves = fallback.get("big_tech_moves", {"summary": "", "companies": []})
+
+    raw_qs = raw_llm.get("watch_questions")
+    watch_questions = []
+    if isinstance(raw_qs, list):
+        for q in raw_qs[:4]:
+            qt = " ".join(str(q or "").split())[:72]
+            if qt:
+                watch_questions.append(qt)
+    if not watch_questions:
+        watch_questions = fallback.get("watch_questions") or []
+
+    return {
+        "headline": headline,
+        "themes": clean_themes,
+        "capital_takeaway": capital_takeaway,
+        "big_tech_moves": big_tech_moves,
+        "watch_questions": watch_questions,
+    }
+
+
 def generate_digests(db, period="all", use_llm=True, limit_periods=6):
     """Build daily/weekly/monthly digests from projects and signals with graceful deterministic fallback."""
     payload = build_export_payload(db, mode="local")
@@ -1425,17 +1722,54 @@ def generate_digests(db, period="all", use_llm=True, limit_periods=6):
             for k in keys_for_proj:
                 grouped[k].append(p)
 
-        for pkey in sorted(grouped.keys(), reverse=True)[:limit_periods]:
+        sorted_keys = sorted(grouped.keys(), reverse=True)
+        for idx_k, pkey in enumerate(sorted_keys[:limit_periods]):
             items = grouped[pkey]
+            prev_pkey = sorted_keys[idx_k + 1] if (idx_k + 1) < len(sorted_keys) else None
+            prev_items = grouped.get(prev_pkey, []) if prev_pkey else []
+            prev_funding = [
+                e for e in payload["funding"]["events"]
+                if prev_pkey and _period_key(e.get("signal_date"), ptype) == prev_pkey
+            ]
+            prev_sec_counts = Counter(p["sub_sector"] for p in prev_items)
+
             hw_cnt = sum(1 for p in items if p["domain"] == "AI 硬件")
             app_cnt = sum(1 for p in items if p["domain"] == "AI 应用")
             startup_cnt = sum(1 for p in items if p["entity_type"] == "创业团队")
+            big_tech_cnt = sum(1 for p in items if p["entity_type"] == "大厂新品")
+            opensource_cnt = sum(1 for p in items if p["entity_type"] == "个人开源")
             period_funding = [
                 e for e in payload["funding"]["events"]
                 if _period_key(e.get("signal_date"), ptype) == pkey
             ]
             sector_counts = Counter(p["sub_sector"] for p in items).most_common(4)
             fund_sector_counts = Counter(e["sub_sector"] for e in period_funding).most_common(3)
+            market_breakdown = Counter(p.get("market") or "未知" for p in items).most_common()
+            round_breakdown = Counter(_round_bucket(e.get("round")) for e in period_funding).most_common()
+            inv_counter = Counter(
+                inv.strip()
+                for e in period_funding
+                for inv in (e.get("investors") or [])
+                if inv and inv.strip() and inv.strip() != "未披露"
+            )
+            top_investors = [name for name, _ in inv_counter.most_common(6)]
+
+            sec_meta = {}
+            for p in items:
+                sec = p["sub_sector"]
+                if sec not in sec_meta:
+                    sec_meta[sec] = {"sub_sector": sec, "domain": p["domain"], "count": 0, "startup_count": 0, "funding_count": 0, "prev_count": prev_sec_counts.get(sec, 0)}
+                sec_meta[sec]["count"] += 1
+                if p.get("entity_type") == "创业团队":
+                    sec_meta[sec]["startup_count"] += 1
+            for e in period_funding:
+                sec = e["sub_sector"]
+                if sec in sec_meta:
+                    sec_meta[sec]["funding_count"] += 1
+            sector_breakdown = sorted(
+                sec_meta.values(),
+                key=lambda r: (-r["count"], -r["funding_count"], r["sub_sector"]),
+            )
 
             ranked = sorted(
                 items,
@@ -1448,7 +1782,9 @@ def generate_digests(db, period="all", use_llm=True, limit_periods=6):
                 ),
             )
             highlights = []
-            for p in ranked[:6]:
+            hl_pool = [p for p in ranked if p["entity_type"] == "创业团队"] or ranked
+            hl_limit = 8 if ptype in ("week", "month") else 6
+            for p in hl_pool[:hl_limit]:
                 highlights.append({
                     "id": p["id"],
                     "name": p["name"],
@@ -1472,58 +1808,169 @@ def generate_digests(db, period="all", use_llm=True, limit_periods=6):
                 f"本期共收录 {len(items)} 家公司（AI 硬件 {hw_cnt} 家、AI 应用 {app_cnt} 家，其中独立创业团队 {startup_cnt} 家），"
                 f"热点细分集中于 {top_sec_str}。{funding_summary}"
             )
-            summary = fallback_summary
-            label = _period_label(ptype, pkey)
-            if use_llm:
-                try:
-                    brief_input = {
-                        "period_label": label,
-                        "counts": {"total": len(items), "hw": hw_cnt, "app": app_cnt, "startups": startup_cnt, "funding": len(period_funding)},
-                        "top_sectors": sector_counts,
-                        "highlights": [{"name": h["name"], "domain": h["domain"], "sub_sector": h["sub_sector"], "one_liner": h["one_liner"]} for h in highlights],
-                        "funding": [{"name": e["project_name"], "sub_sector": e["sub_sector"], "round": e["round"], "amount": e["amount_raw"]} for e in period_funding[:8]],
-                    }
-                    llm_res = call_llm(db, "digest", DIGEST_SYSTEM, json.dumps(brief_input, ensure_ascii=False), items_count=len(items), max_tokens=4096)
-                    if isinstance(llm_res, dict) and (llm_res.get("summary") or "").strip():
-                        summary = llm_res["summary"].strip()
-                except Exception:
-                    summary = fallback_summary
-
-            title = _period_title(ptype, pkey)
             metrics = {
                 "total": len(items), "hw": hw_cnt, "app": app_cnt,
-                "startups": startup_cnt, "funding_count": len(period_funding),
+                "startups": startup_cnt, "big_tech": big_tech_cnt, "opensource": opensource_cnt,
+                "funding_count": len(period_funding),
+                "prev_total": len(prev_items) if prev_pkey else None,
+                "prev_funding_count": len(prev_funding) if prev_pkey else None,
+                "prev_label": _period_label(ptype, prev_pkey) if prev_pkey else "",
                 "top_sectors": sector_counts,
+                "sector_breakdown": sector_breakdown,
+                "market_breakdown": market_breakdown,
+                "round_breakdown": round_breakdown,
+                "top_investors": top_investors,
             }
-            md_lines = [
-                f"# {title}",
-                "",
-                f"- **覆盖规模**：{len(items)} 家公司（AI 硬件 {hw_cnt} / AI 应用 {app_cnt}，创业团队 {startup_cnt} 家） · 样本内融资 {len(period_funding)} 笔",
-                f"- **本期概览**：{summary}",
-                f"- **资金动向**：{funding_summary}",
-                "",
-                "## 本期重点项目",
-            ]
-            for h in highlights:
-                tags = f"[{h['domain']} · {h['sub_sector']}]"
-                reasons = f"（{' / '.join(h['featured_reasons'])}）" if h["featured_reasons"] else ""
-                md_lines.append(f"- **{h['name']}** {tags}{reasons}：{h['one_liner']}")
-            if period_funding:
-                md_lines.extend(["", "## 本期融资速览"])
-                for e in period_funding[:10]:
-                    inv = "、".join(e["investors"]) if e.get("investors") else "未披露"
-                    md_lines.append(f"- {e['signal_date']} · **{e['project_name']}**（{e['sub_sector']}）| {e['round']} · {e['amount_raw']} | 投资方：{inv}")
-            markdown = "\n".join(md_lines)
+
+            summary = fallback_summary
+            label = _period_label(ptype, pkey)
+            sections = {}
+            title = _period_title(ptype, pkey)
+
+            if ptype in ("week", "month"):
+                fallback_sections = _build_fallback_sections(items, period_funding, metrics, ptype)
+                sections = fallback_sections
+                if use_llm and len(items) >= 2:
+                    try:
+                        target_themes = "3-4" if len(items) >= 15 else ("2-3" if len(items) >= 6 else "1-2")
+                        non_bt = [p for p in ranked if p.get("entity_type") != "大厂新品"][:40]
+                        bt_only = [p for p in ranked if p.get("entity_type") == "大厂新品"][:8]
+                        seen_brief_ids = set()
+                        brief_companies = []
+                        for p in non_bt + bt_only:
+                            if p["id"] in seen_brief_ids:
+                                continue
+                            seen_brief_ids.add(p["id"])
+                            brief_companies.append({
+                                "id": p["id"],
+                                "name": p["name"],
+                                "domain": p["domain"],
+                                "sub_sector": p["sub_sector"],
+                                "entity_type": p["entity_type"],
+                                "market": p["market"],
+                                "one_liner": p.get("one_liner") or "",
+                                "has_funding": bool(p.get("has_funding")),
+                            })
+                        brief_input = {
+                            "period_type": ptype,
+                            "period_label": label,
+                            "target_themes": target_themes,
+                            "counts": {"total": len(items), "hw": hw_cnt, "app": app_cnt, "startups": startup_cnt, "big_tech": big_tech_cnt, "funding": len(period_funding)},
+                            "prev_counts": {"label": metrics["prev_label"], "total": metrics["prev_total"], "funding": metrics["prev_funding_count"]} if prev_pkey else None,
+                            "sector_breakdown": sector_breakdown,
+                            "market_breakdown": market_breakdown,
+                            "round_breakdown": round_breakdown,
+                            "top_investors": top_investors,
+                            "companies": brief_companies,
+                            "funding": [
+                                {
+                                    "project_id": e["project_id"],
+                                    "project_name": e["project_name"],
+                                    "sub_sector": e["sub_sector"],
+                                    "market": e["market"],
+                                    "round": e["round"],
+                                    "amount_raw": e["amount_raw"],
+                                    "investors": e.get("investors") or [],
+                                    "summary": (e.get("summary") or "")[:60],
+                                }
+                                for e in period_funding[:20]
+                            ],
+                        }
+                        llm_res = call_llm(db, "digest", WEEKLY_DIGEST_SYSTEM, json.dumps(brief_input, ensure_ascii=False), items_count=len(items), max_tokens=16384)
+                        if isinstance(llm_res, dict):
+                            if (llm_res.get("summary") or "").strip():
+                                summary = llm_res["summary"].strip()
+                            sections = _sanitize_digest_sections(llm_res, items, period_funding, fallback_sections)
+                    except Exception:
+                        summary = fallback_summary
+                        sections = fallback_sections
+
+                md_lines = [f"# {title}", ""]
+                if sections.get("headline"):
+                    md_lines.extend([f"> **核心判断**：{sections['headline']}", ""])
+                md_lines.extend([
+                    "## 一、本期概览与结构",
+                    summary,
+                    f"- **样本结构**：{len(items)} 家公司（AI 硬件 {hw_cnt} / AI 应用 {app_cnt}，独立创业团队 {startup_cnt} 家） · 样本内融资 {len(period_funding)} 笔",
+                    f"- **细分分布**：{top_sec_str}",
+                    "",
+                    "## 二、核心主线",
+                ])
+                for idx_t, th in enumerate(sections.get("themes") or [], 1):
+                    md_lines.append(f"### {idx_t}. {th['title']}（{th['domain']} · {th['signal']}）")
+                    md_lines.append(th["thesis"])
+                    for c in (th.get("companies") or []):
+                        md_lines.append(f"- **{c['name']}**：{c['role']}")
+                    md_lines.append("")
+                md_lines.extend([
+                    "## 三、资金流向与重点融资",
+                    sections.get("capital_takeaway") or funding_summary,
+                ])
+                if period_funding:
+                    for e in period_funding[:12]:
+                        inv = "、".join(e["investors"]) if e.get("investors") else "未披露"
+                        md_lines.append(f"- {e['signal_date']} · **{e['project_name']}**（{e['sub_sector']}）| {e['round']} · {e['amount_raw']} | 投资方：{inv}")
+                bt = sections.get("big_tech_moves") or {}
+                if bt.get("summary"):
+                    md_lines.extend(["", "## 四、大厂动向与参照", bt["summary"]])
+                    for c in (bt.get("companies") or []):
+                        md_lines.append(f"- **{c['name']}**：{c['role']}")
+                qs = sections.get("watch_questions") or []
+                if qs:
+                    md_lines.extend(["", "## 五、下周研究问题"])
+                    for q in qs:
+                        md_lines.append(f"- {q}")
+                md_lines.extend(["", "## 六、重点初创速览"])
+                for h in highlights:
+                    tags = f"[{h['domain']} · {h['sub_sector']}]"
+                    reasons = f"（{' / '.join(h['featured_reasons'])}）" if h["featured_reasons"] else ""
+                    md_lines.append(f"- **{h['name']}** {tags}{reasons}：{h['one_liner']}")
+                markdown = "\n".join(md_lines)
+            else:
+                if use_llm:
+                    try:
+                        brief_input = {
+                            "period_label": label,
+                            "counts": {"total": len(items), "hw": hw_cnt, "app": app_cnt, "startups": startup_cnt, "funding": len(period_funding)},
+                            "top_sectors": sector_counts,
+                            "highlights": [{"name": h["name"], "domain": h["domain"], "sub_sector": h["sub_sector"], "one_liner": h["one_liner"]} for h in highlights],
+                            "funding": [{"name": e["project_name"], "sub_sector": e["sub_sector"], "round": e["round"], "amount": e["amount_raw"]} for e in period_funding[:8]],
+                        }
+                        llm_res = call_llm(db, "digest", DIGEST_SYSTEM, json.dumps(brief_input, ensure_ascii=False), items_count=len(items), max_tokens=4096)
+                        if isinstance(llm_res, dict) and (llm_res.get("summary") or "").strip():
+                            summary = llm_res["summary"].strip()
+                    except Exception:
+                        summary = fallback_summary
+
+                md_lines = [
+                    f"# {title}",
+                    "",
+                    f"- **覆盖规模**：{len(items)} 家公司（AI 硬件 {hw_cnt} / AI 应用 {app_cnt}，创业团队 {startup_cnt} 家） · 样本内融资 {len(period_funding)} 笔",
+                    f"- **本期概览**：{summary}",
+                    f"- **资金动向**：{funding_summary}",
+                    "",
+                    "## 本期重点项目",
+                ]
+                for h in highlights:
+                    tags = f"[{h['domain']} · {h['sub_sector']}]"
+                    reasons = f"（{' / '.join(h['featured_reasons'])}）" if h["featured_reasons"] else ""
+                    md_lines.append(f"- **{h['name']}** {tags}{reasons}：{h['one_liner']}")
+                if period_funding:
+                    md_lines.extend(["", "## 本期融资速览"])
+                    for e in period_funding[:10]:
+                        inv = "、".join(e["investors"]) if e.get("investors") else "未披露"
+                        md_lines.append(f"- {e['signal_date']} · **{e['project_name']}**（{e['sub_sector']}）| {e['round']} · {e['amount_raw']} | 投资方：{inv}")
+                markdown = "\n".join(md_lines)
 
             with db:
                 db.execute(
-                    """INSERT INTO digests(period_type, period_key, title, summary, highlights_json, funding_summary, metrics_json, markdown, created_at)
-                       VALUES(?,?,?,?,?,?,?,?,?)
+                    """INSERT INTO digests(period_type, period_key, title, summary, highlights_json, funding_summary, metrics_json, sections_json, markdown, created_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?)
                        ON CONFLICT(period_type, period_key) DO UPDATE
                        SET title=excluded.title, summary=excluded.summary, highlights_json=excluded.highlights_json,
                            funding_summary=excluded.funding_summary, metrics_json=excluded.metrics_json,
-                           markdown=excluded.markdown, created_at=excluded.created_at""",
-                    (ptype, pkey, title, summary, dump_json(highlights), funding_summary, dump_json(metrics), markdown, ts),
+                           sections_json=excluded.sections_json, markdown=excluded.markdown, created_at=excluded.created_at""",
+                    (ptype, pkey, title, summary, dump_json(highlights), funding_summary, dump_json(metrics), dump_json(sections), markdown, ts),
                 )
             generated.append({"period_type": ptype, "period_key": pkey, "companies": len(items), "funding": len(period_funding)})
     return generated
@@ -1692,8 +2139,8 @@ def build_export_payload(db, mode="public"):
         })
 
     digests_by_type = {"day": [], "week": [], "month": []}
-    for ptype, pkey, title, summary, hjson, fsum, mjson, md, c_at in db.execute(
-        """SELECT period_type, period_key, title, summary, highlights_json, funding_summary, metrics_json, markdown, created_at
+    for ptype, pkey, title, summary, hjson, fsum, mjson, sjson, md, c_at in db.execute(
+        """SELECT period_type, period_key, title, summary, highlights_json, funding_summary, metrics_json, sections_json, markdown, created_at
            FROM digests ORDER BY period_key DESC"""
     ).fetchall():
         if ptype in digests_by_type:
@@ -1706,6 +2153,7 @@ def build_export_payload(db, mode="public"):
                 "highlights": json.loads(hjson),
                 "funding_summary": fsum,
                 "metrics": json.loads(mjson),
+                "sections": json.loads(sjson or "{}"),
                 "markdown": md,
                 "created_at": c_at,
             })
@@ -1954,7 +2402,34 @@ tr:last-child td { border-bottom: 0; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; max-width: 860px; }
 .kpi-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 15px; box-shadow: var(--shadow); }
 .kpi-val { font-size: 22px; font-weight: 660; letter-spacing: -0.02em; margin-top: 2px; }
+.kpi-delta { font-size: 11.5px; color: var(--muted); margin-top: 3px; font-weight: 450; }
 .digest-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 14px; max-width: 860px; }
+.digest-headline { font-size: 17px; font-weight: 660; color: var(--ink); line-height: 1.45; margin-bottom: 8px; letter-spacing: -0.01em; }
+.digest-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 18px 0 10px; max-width: 860px; }
+.digest-sec-head h2 { font-size: 14.5px; font-weight: 650; margin: 0; color: var(--ink); }
+.theme-grid { display: grid; gap: 12px; max-width: 860px; margin-bottom: 16px; }
+.theme-card { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--ink); border-radius: var(--radius); padding: 15px 18px; box-shadow: var(--shadow); }
+.theme-card.theme-hw { border-left-color: var(--hw-ink); }
+.theme-card.theme-app { border-left-color: var(--app-ink); }
+.theme-card.theme-cross { border-left-color: var(--fund-ink); }
+.theme-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.theme-title { font-size: 15.5px; font-weight: 640; color: var(--ink); margin: 0; }
+.theme-thesis { font-size: 13.5px; color: var(--ink-body); line-height: 1.65; margin: 0; }
+.theme-evidence { background: var(--surface-soft); border-radius: 8px; padding: 9px 12px; margin-top: 10px; display: grid; gap: 6px; }
+.ev-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-body); }
+.struct-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; max-width: 860px; margin-bottom: 14px; }
+.bar-list { display: grid; gap: 8px; }
+.bar-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-body); margin: 0; }
+.bar-label { min-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { flex: 1; height: 7px; background: var(--surface-soft); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); opacity: 0.72; }
+.bar-fill.fill-hw { background: var(--hw-ink); opacity: 0.78; }
+.bar-fill.fill-app { background: var(--app-ink); opacity: 0.78; }
+.bar-val { min-width: 78px; text-align: right; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; max-width: 860px; margin-bottom: 16px; }
+.mini-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); cursor: pointer; display: grid; gap: 6px; text-align: left; }
+.mini-card:hover { border-color: var(--line-strong); }
+.q-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; color: var(--ink-body); line-height: 1.6; }
 .memo-pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; line-height: 1.7; color: var(--ink-body); background: var(--surface-soft); padding: 12px 14px; border-radius: 9px; margin: 8px 0 0; }
 .stepper { position: relative; display: inline-flex; align-items: center; gap: 4px; }
 .pop-menu {
@@ -1984,6 +2459,7 @@ tr:last-child td { border-bottom: 0; }
   .nav { margin-top: 0; grid-auto-flow: column; }
   .sidebar-foot { margin-top: 0; margin-left: auto; border-top: 0; padding-top: 0; grid-auto-flow: column; align-items: center; }
   .main { padding: 18px 14px 48px; }
+  .struct-grid { grid-template-columns: 1fr; }
 }
 </style>
 </head>
@@ -2028,6 +2504,14 @@ tr:last-child td { border-bottom: 0; }
       </div>
       <div id="digest-kpis" class="kpi-grid"></div>
       <div id="digest-overview" class="digest-box" hidden></div>
+      <div id="digest-themes-sec" hidden>
+        <div class="digest-sec-head"><h2>核心主线</h2><span class="meta">以产业趋势与分化为主体，点击公司名查看档案</span></div>
+        <div id="digest-themes" class="theme-grid"></div>
+      </div>
+      <div id="digest-structure" class="struct-grid" hidden></div>
+      <div id="digest-bigtech" class="digest-box" hidden></div>
+      <div id="digest-questions" class="digest-box" hidden></div>
+      <div id="digest-highlights-head" class="digest-sec-head" hidden><h2>重点项目</h2><span id="digest-highlights-note" class="meta"></span></div>
       <div id="digest-highlights" class="cards" style="max-width:860px;margin-bottom:18px"></div>
       <div id="digest-funding-box" class="digest-box" hidden></div>
       <p id="digest-empty" class="empty" hidden>尚未生成该周期简报，请先运行 python3 radar.py digest --period all。</p>
@@ -2960,6 +3444,15 @@ for (const b of document.querySelectorAll('#digest-type-chips [data-ptype]')) {
 function renderDigest() {
   const list = (DATA.digests || {})[state.ptype] || [];
   archivePop.innerHTML = '';
+  const themesSec = document.getElementById('digest-themes-sec');
+  const themesWrap = document.getElementById('digest-themes');
+  const structWrap = document.getElementById('digest-structure');
+  const btBox = document.getElementById('digest-bigtech');
+  const qBox = document.getElementById('digest-questions');
+  const hlHead = document.getElementById('digest-highlights-head');
+  const hlWrap = document.getElementById('digest-highlights');
+  const fBox = document.getElementById('digest-funding-box');
+
   if (!list.length) {
     document.getElementById('digest-title').textContent = '简报';
     periodBtn.textContent = '暂无 ▾';
@@ -2967,8 +3460,15 @@ function renderDigest() {
     document.getElementById('digest-next').disabled = true;
     document.getElementById('digest-kpis').innerHTML = '';
     document.getElementById('digest-overview').hidden = true;
-    document.getElementById('digest-highlights').innerHTML = '';
-    document.getElementById('digest-funding-box').hidden = true;
+    themesSec.hidden = true;
+    themesWrap.innerHTML = '';
+    structWrap.hidden = true;
+    structWrap.innerHTML = '';
+    btBox.hidden = true;
+    qBox.hidden = true;
+    hlHead.hidden = true;
+    hlWrap.innerHTML = '';
+    fBox.hidden = true;
     document.getElementById('digest-empty').hidden = false;
     return;
   }
@@ -2993,29 +3493,170 @@ function renderDigest() {
 
   document.getElementById('digest-title').textContent = cur.title;
   const m = cur.metrics || {};
+  const sec = cur.sections || {};
+  const isRichReport = state.ptype !== 'day' && Array.isArray(sec.themes) && sec.themes.length > 0;
+
+  function fmtDelta(curVal, prevVal) {
+    if (prevVal === null || prevVal === undefined) return '';
+    const diff = (curVal || 0) - (prevVal || 0);
+    if (diff > 0) return `较上期 +${diff}`;
+    if (diff < 0) return `较上期 ${diff}`;
+    return '较上期持平';
+  }
+  const mktSummary = (m.market_breakdown || []).slice(0, 3).map(x => `${x[0]} ${x[1]}`).join(' · ');
+
   document.getElementById('digest-kpis').innerHTML = `
-    <div class="kpi-card"><div class="meta">覆盖公司</div><div class="kpi-val">${m.total || 0}</div></div>
-    <div class="kpi-card"><div class="meta">AI 硬件 / AI 应用</div><div class="kpi-val">${m.hw || 0} / ${m.app || 0}</div></div>
-    <div class="kpi-card"><div class="meta">独立创业团队</div><div class="kpi-val">${m.startups || 0}</div></div>
-    <div class="kpi-card"><div class="meta">样本内融资</div><div class="kpi-val">${m.funding_count || 0}</div></div>
+    <div class="kpi-card"><div class="meta">覆盖公司</div><div class="kpi-val">${m.total || 0}</div>${m.prev_total !== null && m.prev_total !== undefined ? `<div class="kpi-delta">${esc(fmtDelta(m.total, m.prev_total))}</div>` : ''}</div>
+    <div class="kpi-card"><div class="meta">AI 硬件 / AI 应用</div><div class="kpi-val">${m.hw || 0} / ${m.app || 0}</div>${mktSummary ? `<div class="kpi-delta">${esc(mktSummary)}</div>` : ''}</div>
+    <div class="kpi-card"><div class="meta">独立创业团队</div><div class="kpi-val">${m.startups || 0}</div>${m.big_tech ? `<div class="kpi-delta">另含大厂新品 ${m.big_tech}</div>` : ''}</div>
+    <div class="kpi-card"><div class="meta">样本内融资</div><div class="kpi-val">${m.funding_count || 0}</div>${m.prev_funding_count !== null && m.prev_funding_count !== undefined ? `<div class="kpi-delta">${esc(fmtDelta(m.funding_count, m.prev_funding_count))}</div>` : ''}</div>
   `;
+
   const ov = document.getElementById('digest-overview');
   ov.innerHTML = `
-    <div style="font-weight:600;margin-bottom:6px">本期概览</div>
+    ${isRichReport && sec.headline ? `<div class="digest-headline">${esc(sec.headline)}</div>` : `<div style="font-weight:600;margin-bottom:6px">本期概览</div>`}
     <div style="font-size:14px;color:var(--ink-body);line-height:1.7">${esc(cur.summary)}</div>
-    <div class="meta" style="margin-top:8px">资金动向：${esc(cur.funding_summary)}</div>
+    ${!isRichReport ? `<div class="meta" style="margin-top:8px">资金动向：${esc(cur.funding_summary)}</div>` : ''}
   `;
   ov.hidden = false;
 
-  const hlWrap = document.getElementById('digest-highlights');
+  if (isRichReport) {
+    themesWrap.innerHTML = '';
+    for (const t of sec.themes) {
+      const domCls = t.domain === 'AI 硬件' ? 'theme-hw' : (t.domain === 'AI 应用' ? 'theme-app' : 'theme-cross');
+      const domPill = t.domain === 'AI 硬件' ? 'pill-hw' : (t.domain === 'AI 应用' ? 'pill-app' : 'pill-fund');
+      const card = document.createElement('article');
+      card.className = 'theme-card ' + domCls;
+      const evHtml = (t.companies || []).map(c => `
+        <div class="ev-row">
+          <button class="link-btn digest-c-link" data-pid="${esc(c.id)}">${esc(c.name)}</button>
+          ${c.has_funding ? '<span class="pill pill-fund">含融资</span>' : ''}
+          <span>${esc(c.role || '')}</span>
+        </div>
+      `).join('');
+      card.innerHTML = `
+        <div class="theme-head">
+          <h3 class="theme-title">${esc(t.title)}</h3>
+          <div class="pills">
+            <span class="pill ${domPill}">${esc(t.domain || '跨赛道')}</span>
+            <span class="pill pill-feat">${esc(t.signal || '密集发布')}</span>
+          </div>
+        </div>
+        <p class="theme-thesis">${esc(t.thesis)}</p>
+        ${evHtml ? `<div class="theme-evidence">${evHtml}</div>` : ''}
+      `;
+      for (const btn of card.querySelectorAll('.digest-c-link')) {
+        btn.onclick = () => openDrawer(btn.dataset.pid);
+      }
+      themesWrap.appendChild(card);
+    }
+    themesSec.hidden = false;
+
+    const sb = m.sector_breakdown || [];
+    if (sb.length) {
+      const maxC = Math.max(1, ...sb.map(r => r.count || 0));
+      const barsHtml = sb.map(r => {
+        const pct = Math.round(((r.count || 0) / maxC) * 100);
+        const fCls = r.domain === 'AI 硬件' ? 'fill-hw' : 'fill-app';
+        return `
+          <div class="bar-row">
+            <span class="bar-label" title="${esc(r.sub_sector)}">${esc(r.sub_sector)}</span>
+            <div class="bar-track"><div class="bar-fill ${fCls}" style="width:${pct}%"></div></div>
+            <span class="bar-val">${r.count} 家${r.funding_count ? ` · ${r.funding_count}融` : ''}</span>
+          </div>
+        `;
+      }).join('');
+      const roundPills = (m.round_breakdown || []).map(x => `<span class="pill pill-fund">${esc(x[0])} · ${x[1]}</span>`).join('');
+      const mktPills = (m.market_breakdown || []).map(x => `<span class="pill pill-soft">${esc(x[0])} · ${x[1]}</span>`).join('');
+      const invPills = (m.top_investors || []).map(inv => `<span class="pill pill-soft">${esc(inv)}</span>`).join('');
+      structWrap.innerHTML = `
+        <div class="panel">
+          <h3>细分赛道分布</h3>
+          <div class="bar-list">${barsHtml}</div>
+        </div>
+        <div class="panel">
+          <h3>资金与地域结构</h3>
+          <p style="font-size:13px;color:var(--ink-body);line-height:1.65;margin:0 0 10px">${esc(sec.capital_takeaway || cur.funding_summary)}</p>
+          ${roundPills ? `<div class="pills" style="margin-bottom:8px"><span class="meta">轮次：</span>${roundPills}</div>` : ''}
+          ${mktPills ? `<div class="pills" style="margin-bottom:8px"><span class="meta">地域：</span>${mktPills}</div>` : ''}
+          ${invPills ? `<div class="pills"><span class="meta">活跃投资方：</span>${invPills}</div>` : ''}
+        </div>
+      `;
+      structWrap.hidden = false;
+    } else {
+      structWrap.hidden = true;
+    }
+
+    const bt = sec.big_tech_moves || {};
+    if (bt.summary) {
+      const btList = (bt.companies || []).map(c => `
+        <div class="ev-row">
+          <button class="link-btn digest-bt-link" data-pid="${esc(c.id)}">${esc(c.name)}</button>
+          <span>${esc(c.role || '')}</span>
+        </div>
+      `).join('');
+      btBox.innerHTML = `
+        <div style="font-weight:600;margin-bottom:6px">大厂动向与参照</div>
+        <div style="font-size:13.5px;color:var(--ink-body);line-height:1.65">${esc(bt.summary)}</div>
+        ${btList ? `<div class="theme-evidence">${btList}</div>` : ''}
+      `;
+      for (const b of btBox.querySelectorAll('.digest-bt-link')) b.onclick = () => openDrawer(b.dataset.pid);
+      btBox.hidden = false;
+    } else {
+      btBox.hidden = true;
+    }
+
+    const qs = sec.watch_questions || [];
+    if (qs.length) {
+      qBox.innerHTML = `<div style="font-weight:600;margin-bottom:4px">下周研究问题</div><ol class="q-list">${qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol>`;
+      qBox.hidden = false;
+    } else {
+      qBox.hidden = true;
+    }
+  } else {
+    themesSec.hidden = true;
+    structWrap.hidden = true;
+    btBox.hidden = true;
+    qBox.hidden = true;
+  }
+
   hlWrap.innerHTML = '';
-  for (const h of (cur.highlights || [])) {
-    const p = DATA.projects.find(x => x.id === h.id);
-    if (p) { hlWrap.appendChild(buildCardElement(p)); continue; }
-    const card = document.createElement('article');
-    card.className = 'card';
-    card.innerHTML = `<div class="card-title-row"><h2>${esc(h.name)}</h2></div><p class="one-liner">${esc(h.one_liner)}</p>`;
-    hlWrap.appendChild(card);
+  const hls = cur.highlights || [];
+  if (hls.length) {
+    hlHead.hidden = false;
+    hlHead.querySelector('h2').textContent = isRichReport ? '重点初创速览' : '本期重点项目';
+    document.getElementById('digest-highlights-note').textContent = isRichReport ? '点击卡片打开公司档案抽屉' : '';
+    if (isRichReport) {
+      hlWrap.className = 'mini-grid';
+      for (const h of hls) {
+        const p = DATA.projects.find(x => x.id === h.id);
+        const domCls = (p ? p.domain : h.domain) === 'AI 硬件' ? 'pill-hw' : 'pill-app';
+        const card = document.createElement('button');
+        card.className = 'mini-card';
+        card.innerHTML = `
+          <div class="pills">
+            <span class="pill ${domCls}">${esc(h.sub_sector || (p && p.sub_sector) || '')}</span>
+            ${(h.has_funding || (p && p.has_funding)) ? '<span class="pill pill-fund">含融资</span>' : ''}
+          </div>
+          <div style="font-size:14.5px;font-weight:640;color:var(--ink)">${esc(h.name)}</div>
+          <div style="font-size:12.5px;color:var(--ink-body);line-height:1.5">${esc(h.one_liner || (p && p.one_liner) || '')}</div>
+        `;
+        card.onclick = () => openDrawer(h.id);
+        hlWrap.appendChild(card);
+      }
+    } else {
+      hlWrap.className = 'cards';
+      for (const h of hls) {
+        const p = DATA.projects.find(x => x.id === h.id);
+        if (p) { hlWrap.appendChild(buildCardElement(p)); continue; }
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.innerHTML = `<div class="card-title-row"><h2>${esc(h.name)}</h2></div><p class="one-liner">${esc(h.one_liner)}</p>`;
+        hlWrap.appendChild(card);
+      }
+    }
+  } else {
+    hlHead.hidden = true;
   }
 
   function isoWeekKey(isoDay) {
@@ -3034,18 +3675,37 @@ function renderDigest() {
     if (state.ptype === 'month') return dt.slice(0, 7) === cur.period_key;
     return isoWeekKey(dt) === cur.period_key;
   });
-  const fBox = document.getElementById('digest-funding-box');
   if (periodFunds.length) {
-    fBox.innerHTML = `<div style="font-weight:600;margin-bottom:8px">本期融资速览</div>` +
-      periodFunds.slice(0, 10).map(e => `
-        <div style="font-size:13px;margin:6px 0;color:var(--ink-body)">
-          <span class="meta">${esc(e.signal_date)}</span> ·
-          <button class="link-btn digest-f-link" data-pid="${esc(e.project_id)}">${esc(e.project_name)}</button>
-          （${esc(e.sub_sector)}）· <span class="pill pill-fund">${esc(e.round)} ${esc(e.amount_raw)}</span>
-          · 投资方：${esc((e.investors || []).join('、') || '未披露')}
-        </div>
-      `).join('');
-    for (const b of fBox.querySelectorAll('.digest-f-link')) b.onclick = () => openDrawer(b.dataset.pid);
+    const renderFundRows = limitCount => periodFunds.slice(0, limitCount).map(e => `
+      <div style="font-size:13px;margin:6px 0;color:var(--ink-body)">
+        <span class="meta">${esc(e.signal_date)}</span> ·
+        <button class="link-btn digest-f-link" data-pid="${esc(e.project_id)}">${esc(e.project_name)}</button>
+        （${esc(e.sub_sector)}）· <span class="pill pill-fund">${esc(e.round)} ${esc(e.amount_raw)}</span>
+        · 投资方：${esc((e.investors || []).join('、') || '未披露')}
+      </div>
+    `).join('');
+    const showAll = periodFunds.length <= 8;
+    fBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-weight:600">本期融资明细（${periodFunds.length} 笔）</span>
+        ${!showAll ? '<button id="digest-fund-toggle" class="btn-xs">展开全部</button>' : ''}
+      </div>
+      <div id="digest-fund-list">${renderFundRows(showAll ? periodFunds.length : 8)}</div>
+    `;
+    const bindFundLinks = () => {
+      for (const b of fBox.querySelectorAll('.digest-f-link')) b.onclick = () => openDrawer(b.dataset.pid);
+    };
+    bindFundLinks();
+    const toggleBtn = document.getElementById('digest-fund-toggle');
+    if (toggleBtn) {
+      let expanded = false;
+      toggleBtn.onclick = () => {
+        expanded = !expanded;
+        document.getElementById('digest-fund-list').innerHTML = renderFundRows(expanded ? periodFunds.length : 8);
+        toggleBtn.textContent = expanded ? '收起' : '展开全部';
+        bindFundLinks();
+      };
+    }
     fBox.hidden = false;
   } else {
     fBox.hidden = true;

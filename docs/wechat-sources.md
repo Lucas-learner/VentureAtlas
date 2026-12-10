@@ -1,41 +1,27 @@
-# 微信公众号信源接入与主号安全配置说明
+# 微信公众号信源
 
-## 1. 为什么采用本地 `WeWe RSS` 桥接？
+WechRss 由本机直接连接微信读书，可用个人微信扫码。它为每个订阅生成 RSS，包含标题、时间、摘要和原文链接。投迹读取 RSS 后沿用原有粗筛和建卡流程。 [WechRss 项目文档](https://github.com/johamwon/wechrss)
 
-用浏览器 Agent 每天硬抓微信很容易触发登录和验证码风控；而本机通过 Docker 运行 `cooderl/wewe-rss-sqlite` 把公众号文章定时转成标准 `.atom` 订阅地址，再写入 `sources.local.json`，即可无缝进入 `radar.py collect` 的采集与公司档案归并链路。
+## 启动与授权
 
----
+1. 启动 Docker Desktop，在仓库根目录运行以下命令。服务仅监听本机。
 
-## 2. 没有微信小号、只用主力微信的安全参数（已预置）
-
-为了最大限度避免主力微信触发微信读书风控，[docker-compose.yml](../services/wewe-rss/docker-compose.yml) 已将参数压到极保守水平：
-- `UPDATE_DELAY_TIME=90s`（两次抓取之间强制等待 90 秒）
-- `CRON_EXPRESSION=15 7 * * *`（每天仅早上 7:15 自动拉取一次，绝不频繁轮询）
-- 仅监听 `127.0.0.1:4000`，不暴露公网
-
-**使用建议**：首次配置先只订阅 **5–8 个核心一级市场/硬科技号**（如阿尔法公社、智能涌现、嘉程商业评论、晚点 LatePost、机器之心），不要一次性塞几十个号。
-
----
-
-## 3. 启动与扫码步骤
-
-1. 确保 Mac 上的 **Docker Desktop** 已运行，然后启动服务：
    ```sh
-   docker compose -f services/wewe-rss/docker-compose.yml up -d
+   docker compose -f services/wechrss/docker-compose.yml up -d --build
    ```
-2. 浏览器打开 `http://127.0.0.1:4000/`，填入 `services/wewe-rss/.env` 中的 `WEWE_AUTH_CODE` 登录管理页；
-3. 点「账号管理 → 添加账号」，用微信扫一次码授权（微信读书登录态）；
-4. 点「公众号源 → 添加」，粘贴任一篇该公众号的历史文章链接即可添加订阅；
-5. 复制 [sources.local.example.json](../sources.local.example.json) 为根目录 `sources.local.json`（已加入 `.gitignore`），运行：
-   ```sh
-   python3 radar.py collect
-   ```
-   即可把订阅的公众号更新自动并入投迹。
 
-## 4. 临时单篇补录（无需等定时任务）
+2. 打开 [WechRss 设置](http://127.0.0.1:8080/settings)，点击「微信扫码登录」，用个人微信扫码并在手机上确认。二维码过期后可在同一页重新生成。
+3. 在 [添加公众号](http://127.0.0.1:8080/sources/new) 粘贴一篇该号的原文链接。初期可按 1440 分钟设置单个公众号的同步周期，每天更新一次。服务的微信读书请求间隔预设为 90 秒。
+4. 把详情页的本机 Feed 地址和公众号名称填入项目根目录的 `sources.local.json`，每个号一条，格式见 [订阅配置示例](../sources.local.example.json)。随后运行 `python3 radar.py collect` 导入文章。
 
-平时刷微信看到单篇好文章，可直接运行：
-```sh
-python3 radar.py add "https://mp.weixin.qq.com/s/..."
-```
-或在本地工作台（`python3 radar.py serve`）点左下角 **`+ 收录链接`**。
+微信读书的目录接口有时只提供标题和日期。这时可在 WechRss 的「设置」中开启「自动补全」，分批获取原文链接。投迹会在每次运行 `collect` 时导入带原文链接的条目。
+
+## WeWe RSS 添加读书账号报 502
+
+旧 WeWe RSS 的添加账号接口依赖其项目运营的微信读书转发服务。转发接口返回 502 时，二维码会在扫码前就生成失败。请从上面的 WechRss 入口生成新二维码。 [WeWe RSS 转发说明](https://github.com/cooderl/wewe-rss/blob/main/README.md)
+
+## 扫码成功后收到 `-2041`
+
+这是微信读书在拉取文章时返回的风控或限频错误。WechRss 会暂停自动同步。请先打开官方微信读书 App，若有验证提示，完成后再手动同步一个公众号确认恢复。 [WechRss 故障说明](https://github.com/johamwon/wechrss#常见问题)
+
+可通过投迹工作台的「收录链接」补录单篇，或运行 `python3 radar.py add "https://mp.weixin.qq.com/s/..."`。

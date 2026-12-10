@@ -8,7 +8,7 @@
 
 - **日 / 周 / 月简报（默认入口）**：自动聚合每日、每周、每月新增公司与融资脉冲，标出「本期重点」与可解释理由，支持一键复制 Markdown 贴入飞书 / Notion。
 - **AIHOT 式零下拉交互 × GoalCal 极简视觉**：取消全部 `<select>` 下拉框，采用全局搜索 + 横向筛选胶囊 + 点击标签反选 + 按日期分组时间流 + 未读筛选 + 卡片/紧凑双视图；点击任意公司卡片或资金表公司名，右侧滑出**公司档案抽屉**，支持按需生成「1 页初筛备忘录（含约聊 5 问）」。
-- **17 个内置信源（8 中文 + 9 海外）+ 微信 RSS 扩展**：内置覆盖 TechCrunch AI、SiliconANGLE、Tech.eu、Crunchbase News、Product Hunt、YC Launches、Show HN、Hackster.io、The Robot Report、投资界、投中网、极客公园、量子位、爱范儿、雷峰网、钛媒体、少数派；微信公众号可通过 `WeWe RSS` / `we-mp-rss` 写入 `sources.local.json`（参考 [sources.local.example.json](sources.local.example.json)）或用 `radar.py add <url>` 单篇剪藏。
+- **17 个内置信源（8 中文 + 9 海外）+ 微信 RSS 扩展**。内置覆盖 TechCrunch AI、SiliconANGLE、Tech.eu、Crunchbase News、Product Hunt、YC Launches、Show HN、Hackster.io、The Robot Report、投资界、投中网、极客公园、量子位、爱范儿、雷峰网、钛媒体、少数派。微信公众号可通过 WechRss 订阅，或用 `radar.py add <url>` 单篇收录。 [接入说明](docs/wechat-sources.md)
 
 ## DeepSeek / LLM 配置（`.env`）
 

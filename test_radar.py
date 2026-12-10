@@ -112,6 +112,30 @@ class RadarTests(unittest.TestCase):
             self.assertEqual(len(all_src), len(radar.SOURCES) + 1)
             self.assertEqual(all_src[-1][0], "阿尔法公社(微信RSS)")
 
+    def test_miracleplus_picks_original_project_updates(self):
+        posts = [
+            {
+                "linkInfo": {
+                    "title": "奇绩创坛秋季创业营完整项目名单",
+                    "linkUrl": "https://mp.weixin.qq.com/s/cohort",
+                },
+                "createdAt": "2026-12-07T06:17:13.867Z",
+            },
+            {
+                "linkInfo": {
+                    "title": "第一次创业怎么找客户｜奇绩创业公开课",
+                    "linkUrl": "https://mp.weixin.qq.com/s/lecture",
+                },
+                "createdAt": "2026-12-05T06:17:13.867Z",
+            },
+        ]
+        state = json.dumps({"props": {"pageProps": {"posts": posts}}})
+        page = f'<script id="__NEXT_DATA__" type="application/json">{state}</script>'
+        items = radar.parse_source_payload("miracleplus_posts", page)
+        self.assertEqual([(item["url"], item["published"]) for item in items], [
+            ("https://mp.weixin.qq.com/s/cohort", "2026-12-07"),
+        ])
+
     def test_collect_pagination_and_failure_isolation(self):
         two_sources = [
             ("BadSource", "rss_paged", "global_news", "https://bad.local/rss"),
@@ -259,6 +283,7 @@ class RadarTests(unittest.TestCase):
             for required in (
                 "简报", "日报", "周报", "月报", "复制 Markdown", "drawer-memo",
                 "设置", "舒适卡片", "紧凑列表", "digest-period-btn", "r-from", "r-to",
+                "digest-themes", "digest-structure", "digest-bigtech", "digest-questions",
                 "具身与机器人", "世界模型与物理AI",
                 "项目库", "资金流向", "我的关注", "细分赛道分布", "投资轮次", "高频投资方",
                 "产品形态与业务", "company-drawer", "site-search", "汉阳科技"
@@ -346,6 +371,139 @@ class RadarTests(unittest.TestCase):
         chosen = radar.select_enrich_candidates(self.db, limit=2)
         self.assertEqual(len(chosen), 2)
         self.assertEqual({c["published"] for c in chosen}, {"2026-12-09", "2026-11-20"})
+
+    def test_digest_sections_schema_migration(self):
+        old_db = sqlite3.connect(":memory:")
+        old_db.executescript("""
+            CREATE TABLE digests(
+                period_type TEXT NOT NULL,
+                period_key TEXT NOT NULL,
+                title TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                highlights_json TEXT NOT NULL,
+                funding_summary TEXT NOT NULL,
+                metrics_json TEXT NOT NULL,
+                markdown TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY(period_type, period_key)
+            );
+            INSERT INTO digests VALUES('week','2026-W49','投迹周报','old sum','[]','none','{}','# old','2026-12-06T00:00:00Z');
+        """)
+        radar.ensure_schema(old_db)
+        cols = {r[1] for r in old_db.execute("PRAGMA table_info(digests)").fetchall()}
+        self.assertIn("sections_json", cols)
+        payload = radar.build_export_payload(old_db, mode="public")
+        self.assertEqual(payload["digests"]["week"][0]["sections"], {})
+        old_db.close()
+
+    def test_weekly_digest_themes_fallback_and_sanitization(self):
+        cards = [
+            ("https://news.ycombinator.com/item?id=101", "Show HN", "https://robot.local", {
+                "project_name": "RoboArm",
+                "aliases": [],
+                "canonical_url": "https://robot.local",
+                "domain": "AI 硬件",
+                "sub_sector": "具身与机器人",
+                "entity_type": "创业团队",
+                "market": "美国",
+                "one_liner": "面向工厂的桌面装配机械臂",
+                "lead": "用单臂力控实现精密插接。已在电子产线试运行。",
+                "signal_date": "2026-12-08",
+                "signal_type": "融资动态",
+                "signal_summary": "完成 Seed 轮 500 万美元融资。",
+                "evidence_label": "Show HN",
+                "open_question": "良率与换线耗时是否达标？",
+                "funding": {"round": "Seed", "amount_raw": "$5M", "investors": ["YC"], "summary": "桌面装配机械臂"},
+            }),
+            ("https://techcrunch.com/2026/12/08/bt", "TechCrunch AI", "https://bigtech.local", {
+                "project_name": "BigTech Ear",
+                "aliases": [],
+                "canonical_url": "https://bigtech.local",
+                "domain": "AI 硬件",
+                "sub_sector": "穿戴与随身硬件",
+                "entity_type": "大厂新品",
+                "market": "美国",
+                "one_liner": "大厂随身AI耳机入口",
+                "lead": "全天候语音转写耳机。",
+                "signal_date": "2026-12-08",
+                "signal_type": "产品发布",
+                "signal_summary": "大厂发布AI耳机。",
+                "evidence_label": "TechCrunch",
+                "open_question": "续航是否满足全天佩戴？",
+                "funding": None,
+            }),
+            ("https://36kr.com/p/w49", "投资界 Pedaily", "https://flow.local", {
+                "project_name": "FlowBot",
+                "aliases": [],
+                "canonical_url": "https://flow.local",
+                "domain": "AI 应用",
+                "sub_sector": "企业工作流Agent",
+                "entity_type": "创业团队",
+                "market": "中国",
+                "one_liner": "面向财务的发票核销Agent",
+                "lead": "自动校验三单匹配并接入ERP。",
+                "signal_date": "2026-12-02",
+                "signal_type": "融资动态",
+                "signal_summary": "完成 A 轮数千万元融资。",
+                "evidence_label": "投资界",
+                "open_question": "大型ERP定制周期是否过长？",
+                "funding": {"round": "Series A", "amount_raw": "数千万元", "investors": ["红杉"], "summary": "财务Agent"},
+            }),
+        ]
+        pids = {}
+        for rurl, src, eurl, c in cards:
+            pid, _ = radar.upsert_enriched_project(self.db, rurl, src, eurl, c)
+            pids[c["project_name"]] = pid
+
+        radar.generate_digests(self.db, period="week", use_llm=False)
+        payload = radar.build_export_payload(self.db, mode="public")
+        weeks = payload["digests"]["week"]
+        self.assertEqual(len(weeks), 2)
+        w50 = weeks[0]
+        self.assertEqual(w50["period_key"], "2026-W50")
+        self.assertEqual(w50["metrics"]["prev_total"], 1)
+        self.assertTrue(w50["metrics"]["sector_breakdown"])
+        self.assertTrue(w50["metrics"]["market_breakdown"])
+        self.assertTrue(w50["metrics"]["round_breakdown"])
+        self.assertTrue(w50["sections"]["headline"])
+        self.assertTrue(w50["sections"]["themes"])
+        self.assertTrue(w50["sections"]["capital_takeaway"])
+        self.assertTrue(w50["sections"]["big_tech_moves"]["summary"])
+        self.assertTrue(w50["sections"]["watch_questions"])
+        self.assertIn("## 二、核心主线", w50["markdown"])
+
+        items_w50 = [p for p in payload["projects"] if p["id"] in (pids["RoboArm"], pids["BigTech Ear"])]
+        sanitized = radar._sanitize_digest_sections(
+            {
+                "headline": "物理落地与大厂随身入口并行",
+                "themes": [
+                    {
+                        "title": "桌面机械臂率先拿到产线预算",
+                        "domain": "AI 硬件",
+                        "signal": "资金密集",
+                        "thesis": "工业力控切入细分装配工序。",
+                        "companies": [
+                            {"id": "fake-id", "name": "HallucinatedCo", "role": "不存在"},
+                            {"id": pids["RoboArm"], "name": "RoboArm", "role": "种子轮验证力控装配"},
+                        ],
+                    }
+                ],
+                "capital_takeaway": "早期资本聚焦工业机器人。",
+                "big_tech_moves": {
+                    "summary": "大厂持续收口随身音频入口。",
+                    "companies": [
+                        {"id": "wrong", "name": "BigTech Ear", "role": "靠名匹配大厂新品"},
+                        {"id": pids["RoboArm"], "name": "RoboArm", "role": "非大厂应被过滤"},
+                    ],
+                },
+                "watch_questions": ["良率数据能否支撑规模复制？"],
+            },
+            items_w50,
+            [],
+            w50["sections"],
+        )
+        self.assertEqual([c["id"] for c in sanitized["themes"][0]["companies"]], [pids["RoboArm"]])
+        self.assertEqual([c["id"] for c in sanitized["big_tech_moves"]["companies"]], [pids["BigTech Ear"]])
 
 
 if __name__ == "__main__":
