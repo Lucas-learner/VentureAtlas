@@ -60,6 +60,14 @@ CREATE TABLE IF NOT EXISTS watchlist(
     PRIMARY KEY(user_id, project_id),
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS user_feedback(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL DEFAULT '',
+    page_view TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    created_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_watchlist_user ON watchlist(user_id);
 """
@@ -304,6 +312,22 @@ class AuthStore:
                 )
             return self._load_watchlist(db, user_id)
 
+    def add_feedback(self, message, email="", page_view="", client_ip="unknown"):
+        msg = (message or "").strip()
+        if len(msg) < 2 or len(msg) > 2000:
+            raise ValueError("反馈内容需在 2–2000 字之间")
+        if not self._check_ip_rate("fb:" + client_ip):
+            raise RuntimeError("提交太频繁，请稍后再试")
+        clean_email = (email or "").strip()[:120]
+        clean_view = (page_view or "").strip()[:40]
+        ts = now_iso()
+        with self._connect() as db:
+            cur = db.execute(
+                "INSERT INTO user_feedback(email, page_view, message, status, created_at) VALUES(?,?,?,'new',?)",
+                (clean_email, clean_view, msg, ts),
+            )
+            return {"ok": True, "id": int(cur.lastrowid), "created_at": ts}
+
 
 def create_auth_server(db_path, host="127.0.0.1", port=8531, send_fn=None, secure_cookie=True):
     store = AuthStore(db_path, send_fn=send_fn)
@@ -391,6 +415,17 @@ def create_auth_server(db_path, host="127.0.0.1", port=8531, send_fn=None, secur
                         return
                     wl = store.merge_watchlist(user["user_id"], body.get("items") or [])
                     self._send_json(200, {"ok": True, "watchlist": wl})
+                    return
+                if path == "/api/user/feedback":
+                    user = store.get_session_user(self._session_token())
+                    email = (user["email"] if user else "") or (body.get("email") or "")
+                    res = store.add_feedback(
+                        body.get("message"),
+                        email=email,
+                        page_view=body.get("page_view") or "",
+                        client_ip=self._client_ip(),
+                    )
+                    self._send_json(200, res)
                     return
                 self._send_json(404, {"error": "Not found"})
             except ValueError as exc:

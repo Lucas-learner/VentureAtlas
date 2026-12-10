@@ -2903,21 +2903,24 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .brand { padding: 0 8px; display: flex; align-items: center; gap: 9px; border: 0; background: transparent; cursor: pointer; text-align: left; }
 .brand-mark { width: 24px; height: 24px; border-radius: 6px; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .brand-title { font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
-.nav { margin-top: 28px; display: grid; gap: 5px; }
+.nav { margin-top: 24px; display: grid; gap: 4px; }
 .nav-item {
-  display: flex; align-items: center; justify-content: space-between;
-  height: 39px; padding: 0 12px; border: 0; background: transparent;
+  display: flex; align-items: center; gap: 10px;
+  height: 38px; padding: 0 11px; border: 0; background: transparent;
   border-radius: var(--control); color: var(--muted); font-size: 14px; font-weight: 500; text-align: left;
+  cursor: pointer; width: 100%;
 }
+.nav-item svg { flex-shrink: 0; opacity: 0.78; }
 .nav-item:hover { color: var(--ink); background: var(--nav-hover); }
+.nav-item:hover svg, .nav-item.active svg { opacity: 1; }
 .nav-item.active { color: var(--ink); background: var(--nav-active); font-weight: 600; }
-.sidebar-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
-.sidebar-dock { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; }
-.sidebar-icons { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.sidebar-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.sidebar-dock { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 34px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); width: 100%; overflow: hidden; }
+.sidebar-icons { display: flex; align-items: center; gap: 1px; flex-shrink: 0; }
 .icon-btn {
-  width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent;
+  width: 28px; height: 28px; border-radius: 7px; border: 0; background: transparent;
   color: var(--muted); display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; text-decoration: none; padding: 0;
+  cursor: pointer; text-decoration: none; padding: 0; flex-shrink: 0;
 }
 .icon-btn:hover, .icon-btn.active { color: var(--ink); background: var(--nav-hover); }
 .auth-login-inline {
@@ -2925,7 +2928,7 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
   padding: 5px 8px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
 }
 .auth-login-inline:hover { color: var(--ink); background: var(--nav-hover); }
-.auth-user-inline { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; padding: 3px 4px; }
+.auth-user-inline { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; overflow: hidden; padding: 2px 2px; }
 .auth-avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .auth-user-email { font-size: 12px; color: var(--ink-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .theme-chip { display: inline-flex; align-items: center; gap: 5px; }
@@ -3171,22 +3174,49 @@ tr:last-child td { border-bottom: 0; }
       <span class="brand-title">投迹</span>
     </button>
     <nav class="nav" aria-label="主视图">
-      <button class="nav-item active" data-view="digest"><span>简报</span></button>
-      <button class="nav-item" data-view="radar"><span>项目库</span></button>
-      <button class="nav-item" data-view="funding"><span>资金流向</span></button>
-      <button class="nav-item" data-view="investors"><span>机构追踪</span></button>
-      <button class="nav-item" data-view="watched"><span>我的关注</span></button>
-      <button class="nav-item" data-view="agent" style="margin-top:8px"><span>Agent 接入</span></button>
+      <button class="nav-item active" data-view="digest">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span>简报</span>
+      </button>
+      <button class="nav-item" data-view="radar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>项目库</span>
+      </button>
+      <button class="nav-item" data-view="funding">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+        <span>资金流向</span>
+      </button>
+      <button class="nav-item" data-view="investors">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 13v.01M9 17v.01"/></svg>
+        <span>机构追踪</span>
+      </button>
+      <button class="nav-item" data-view="watched">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>我的关注</span>
+      </button>
     </nav>
     <div class="sidebar-foot">
+      <button class="nav-item" data-view="agent">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+        <span>Agent 接入</span>
+      </button>
+      <button id="open-feedback" class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>反馈</span>
+      </button>
       <div class="sidebar-dock">
-        <button id="open-auth" class="auth-login-inline" hidden>登录</button>
+        <button id="open-auth" class="auth-login-inline" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>登录</span>
+        </button>
         <div id="auth-user-bar" class="auth-user-inline" hidden>
           <span id="auth-user-avatar" class="auth-avatar">U</span>
           <span id="auth-user-email" class="auth-user-email"></span>
-          <button id="auth-logout-btn" class="link-btn" style="font-size:11.5px;color:var(--muted);flex-shrink:0">退出</button>
         </div>
         <div class="sidebar-icons" style="margin-left:auto">
+          <button id="auth-logout-btn" class="icon-btn" hidden title="退出登录" aria-label="退出登录">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
           <button id="open-add" class="icon-btn" hidden title="收录链接" aria-label="收录链接">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -3652,6 +3682,22 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
   </div>
 </div>
 
+<div id="feedback-modal" class="drawer-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" style="max-width:440px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong>产品反馈与建议</strong>
+      <button id="fb-close" class="btn-xs">关闭</button>
+    </div>
+    <p class="meta" style="margin:0 0 10px;line-height:1.55">遇到数据错误、功能建议或希望补充某类信源，欢迎直接留言，我们会定期整理迭代。</p>
+    <textarea id="fb-msg-input" rows="4" placeholder="写下你的建议或问题…" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);font:inherit;font-size:13px;resize:vertical;margin-bottom:8px"></textarea>
+    <input id="fb-email-input" type="email" placeholder="联系邮箱（可选，已登录自动带入）" style="width:100%;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);font-size:12.5px;margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span id="fb-status" class="meta"></span>
+      <button id="fb-submit-btn" aria-pressed="true">提交反馈</button>
+    </div>
+  </div>
+</div>
+
 <div id="atlas-toast" class="atlas-toast" hidden>
   <span id="atlas-toast-msg"></span>
   <button id="atlas-toast-btn" hidden>去登录</button>
@@ -3749,6 +3795,7 @@ function showToast(msg, withLoginBtn = false) {
 function syncAuthUI() {
   const openBtn = document.getElementById('open-auth');
   const userBar = document.getElementById('auth-user-bar');
+  const logoutBtn = document.getElementById('auth-logout-btn');
   const emailEl = document.getElementById('auth-user-email');
   const banner = document.getElementById('watched-login-banner');
   const bText = document.getElementById('watched-login-text');
@@ -3756,15 +3803,17 @@ function syncAuthUI() {
   if (IS_LOCAL || !authState.available) {
     if (openBtn) openBtn.hidden = true;
     if (userBar) userBar.hidden = true;
+    if (logoutBtn) logoutBtn.hidden = true;
     if (banner) banner.hidden = true;
     return;
   }
   if (authState.authenticated) {
     if (openBtn) openBtn.hidden = true;
     if (userBar) userBar.hidden = false;
+    if (logoutBtn) logoutBtn.hidden = false;
     const av = document.getElementById('auth-user-avatar');
     if (av) av.textContent = (authState.email || 'U').slice(0, 1).toUpperCase();
-    if (emailEl) { emailEl.textContent = authState.email; emailEl.title = authState.email; }
+    if (emailEl) { emailEl.textContent = authState.email.split('@')[0] || authState.email; emailEl.title = authState.email; }
     if (banner) {
       banner.hidden = false;
       bText.textContent = `已登录 ${authState.email} · 关注清单已在云端同步`;
@@ -3773,6 +3822,7 @@ function syncAuthUI() {
   } else {
     if (openBtn) openBtn.hidden = false;
     if (userBar) userBar.hidden = true;
+    if (logoutBtn) logoutBtn.hidden = true;
     if (banner) {
       banner.hidden = false;
       bText.textContent = '当前关注暂存在本机浏览器，登录后可跨设备云端同步。';
@@ -3953,6 +4003,42 @@ if (authLogoutBtn) {
     syncAuthUI();
     renderAll();
     showToast('已退出登录', false);
+  };
+}
+
+const fbModal = document.getElementById('feedback-modal');
+const openFbBtn = document.getElementById('open-feedback');
+if (openFbBtn && fbModal) {
+  openFbBtn.onclick = () => {
+    document.getElementById('fb-status').textContent = '';
+    const em = document.getElementById('fb-email-input');
+    if (em && !em.value && authState.email) em.value = authState.email;
+    fbModal.hidden = false;
+    document.getElementById('fb-msg-input').focus();
+  };
+  document.getElementById('fb-close').onclick = () => { fbModal.hidden = true; };
+  fbModal.onclick = e => { if (e.target === fbModal) fbModal.hidden = true; };
+  document.getElementById('fb-submit-btn').onclick = async () => {
+    const msg = document.getElementById('fb-msg-input').value.trim();
+    const email = document.getElementById('fb-email-input').value.trim();
+    const st = document.getElementById('fb-status');
+    if (msg.length < 2) { st.textContent = '请至少输入 2 个字'; return; }
+    st.textContent = '提交中…';
+    try {
+      const res = await fetch('/api/user/feedback', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: msg, email, page_view: activeView }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || '提交失败');
+      document.getElementById('fb-msg-input').value = '';
+      fbModal.hidden = true;
+      showToast('感谢反馈，已收到并记录', false);
+    } catch (err) {
+      st.textContent = err.message;
+    }
   };
 }
 
@@ -4560,6 +4646,7 @@ document.addEventListener('keydown', e => {
     closeDrawer();
     document.getElementById('add-modal').hidden = true;
     if (authModal) authModal.hidden = true;
+    if (fbModal) fbModal.hidden = true;
   }
 });
 

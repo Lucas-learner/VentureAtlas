@@ -96,6 +96,11 @@ class AuthServerTests(unittest.TestCase):
         self.assertEqual(st_u, 200)
         self.assertEqual(set(d_u["watchlist"].keys()), {"p2"})
 
+        # Submit user feedback (both logged-in and guest)
+        st_fb, d_fb, _ = self._req("POST", "/api/user/feedback", {"message": "希望机构追踪增加按轮次筛选", "page_view": "investors"}, cookie=cookie_kv)
+        self.assertEqual(st_fb, 200)
+        self.assertTrue(d_fb["ok"])
+
         # Logout clears session
         st_lo, _, _ = self._req("POST", "/api/user/logout", {}, cookie=cookie_kv)
         self.assertEqual(st_lo, 200)
