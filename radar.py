@@ -2910,7 +2910,24 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 }
 .nav-item:hover { color: var(--ink); background: var(--nav-hover); }
 .nav-item.active { color: var(--ink); background: var(--nav-active); font-weight: 600; }
-.sidebar-foot { margin-top: auto; display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sidebar-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.sidebar-dock { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; }
+.sidebar-icons { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.icon-btn {
+  width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent;
+  color: var(--muted); display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; text-decoration: none; padding: 0;
+}
+.icon-btn:hover, .icon-btn.active { color: var(--ink); background: var(--nav-hover); }
+.auth-login-inline {
+  border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500;
+  padding: 5px 8px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.auth-login-inline:hover { color: var(--ink); background: var(--nav-hover); }
+.auth-user-inline { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; padding: 3px 4px; }
+.auth-avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.auth-user-email { font-size: 12px; color: var(--ink-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.theme-chip { display: inline-flex; align-items: center; gap: 5px; }
 .nav-quiet { display: flex; align-items: center; justify-content: space-between; border: 0; background: transparent; padding: 6px 10px; font-size: 12.5px; color: var(--muted); border-radius: 7px; text-align: left; }
 .nav-quiet:hover { color: var(--ink); background: var(--nav-hover); }
 .nav-quiet.active { color: var(--ink); background: var(--nav-active); font-weight: 550; }
@@ -3111,7 +3128,7 @@ tr:last-child td { border-bottom: 0; }
 .setting-title { font-size: 14px; font-weight: 600; }
 .setting-desc { font-size: 12.5px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
-.public-foot { margin-top: auto; padding-top: 24px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); max-width: 860px; width: 100%; }
+.public-foot { margin-top: auto; padding-top: 24px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); max-width: 860px; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .agent-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 860px; margin: 14px 0; }
 .agent-tab {
   text-align: left; padding: 13px 15px; border-radius: var(--radius);
@@ -3152,21 +3169,27 @@ tr:last-child td { border-bottom: 0; }
       <button class="nav-item" data-view="funding"><span>资金流向</span></button>
       <button class="nav-item" data-view="investors"><span>机构追踪</span></button>
       <button class="nav-item" data-view="watched"><span>我的关注</span></button>
+      <button class="nav-item" data-view="agent" style="margin-top:8px"><span>Agent 接入</span></button>
     </nav>
     <div class="sidebar-foot">
-      <button class="nav-quiet" data-view="sources"><span id="nav-sources-label">信源清单</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span></button>
-      <button class="nav-quiet" data-view="agent"><span>Agent 接入</span></button>
-      <button class="nav-quiet" data-view="settings"><span>设置</span></button>
-      <a class="nav-quiet" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener" style="text-decoration:none"><span>GitHub 开源</span><span style="opacity:.6">↗</span></a>
-      <button id="open-add" class="nav-quiet" hidden>+ 收录链接</button>
-      <div class="sidebar-account">
-        <button id="open-auth" class="auth-cta-btn" hidden>邮箱登录 · 同步关注</button>
-        <div id="auth-user-bar" class="auth-user-pill" hidden>
+      <div class="sidebar-dock">
+        <button id="open-auth" class="auth-login-inline" hidden>登录</button>
+        <div id="auth-user-bar" class="auth-user-inline" hidden>
           <span id="auth-user-avatar" class="auth-avatar">U</span>
           <span id="auth-user-email" class="auth-user-email"></span>
           <button id="auth-logout-btn" class="link-btn" style="font-size:11.5px;color:var(--muted);flex-shrink:0">退出</button>
         </div>
-        <div id="gen-time" class="meta" style="padding:0 4px;font-size:11.5px"></div>
+        <div class="sidebar-icons" style="margin-left:auto">
+          <button id="open-add" class="icon-btn" hidden title="收录链接" aria-label="收录链接">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button class="icon-btn" data-view="settings" title="偏好设置" aria-label="偏好设置">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <a class="icon-btn" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
+          </a>
+        </div>
       </div>
     </div>
   </aside>
@@ -3375,10 +3398,11 @@ tr:last-child td { border-bottom: 0; }
       <div class="settings-grid">
         <div class="setting-card">
           <div class="setting-row">
-            <div><div class="setting-title">外观主题</div><div class="setting-desc">全局浅色或深色界面，保存在当前浏览器</div></div>
-            <div style="display:flex;gap:6px">
-              <button class="chip" data-set-theme="light" aria-pressed="true">浅色</button>
-              <button class="chip" data-set-theme="dark" aria-pressed="false">深色</button>
+            <div><div class="setting-title">外观主题</div><div class="setting-desc">支持跟随系统或手动固定浅色/深色</div></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="chip theme-chip" data-set-theme="system" aria-pressed="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>跟随系统</button>
+              <button class="chip theme-chip" data-set-theme="light" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>浅色</button>
+              <button class="chip theme-chip" data-set-theme="dark" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>深色</button>
             </div>
           </div>
         </div>
@@ -3524,7 +3548,10 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
     </section>
 
     <footer class="public-foot">
-      <span>投迹 · 公开信源整理，仅供参考</span>
+      <span>投迹 · <span id="gen-time"></span> · 公开信源整理，仅供参考</span>
+      <button class="link-btn" data-view="sources" style="font-weight:500;color:var(--muted);display:inline-flex;align-items:center;gap:4px">
+        <span id="nav-sources-label">信源</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span>
+      </button>
     </footer>
   </main>
 </div>
@@ -3634,7 +3661,7 @@ const DOMAIN_SECTORS = {
 const ALL_SECTORS = [...DOMAIN_SECTORS['AI 硬件'], ...DOMAIN_SECTORS['AI 应用']];
 
 const defaultPrefs = {
-  theme: 'light',
+  theme: 'system',
   density: 'comfortable',
   defaultDays: 30,
   defaultEntities: [],
@@ -3654,8 +3681,10 @@ function savePrefs(patch) {
 }
 
 const root = document.documentElement;
+const sysDarkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 function applyPrefsToUI() {
-  if (prefs.theme === 'dark') root.setAttribute('data-theme', 'dark');
+  const isDark = prefs.theme === 'dark' || (prefs.theme === 'system' && sysDarkMQ && sysDarkMQ.matches);
+  if (isDark) root.setAttribute('data-theme', 'dark');
   else root.removeAttribute('data-theme');
   for (const b of document.querySelectorAll('[data-set-theme]')) {
     b.setAttribute('aria-pressed', String(b.dataset.setTheme === prefs.theme));
@@ -5292,6 +5321,9 @@ function applyHashRoute() {
 }
 
 applyPrefsToUI();
+if (sysDarkMQ && sysDarkMQ.addEventListener) {
+  sysDarkMQ.addEventListener('change', () => { if (prefs.theme === 'system') applyPrefsToUI(); });
+}
 syncRadarFilterChips();
 syncFundingChips();
 renderAll();
