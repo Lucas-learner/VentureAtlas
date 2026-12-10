@@ -3154,13 +3154,43 @@ tr:last-child td { border-bottom: 0; }
 .ep-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .ep-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .sample-q { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 8px; background: var(--surface-soft); font-size: 13px; color: var(--ink-body); }
+.nav-label-short { display: none; }
+.setting-links { display: flex; flex-wrap: wrap; gap: 8px; }
 [hidden] { display: none !important; }
 @media (max-width: 820px) {
   .app-shell { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px; }
-  .nav { margin-top: 0; grid-auto-flow: column; }
-  .sidebar-foot { margin-top: 0; margin-left: auto; border-top: 0; padding-top: 0; grid-auto-flow: column; align-items: center; }
-  .main { padding: 18px 14px 48px; }
+  .sidebar {
+    position: sticky; top: 0; z-index: 40;
+    height: 52px; padding: 0 14px;
+    flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between;
+    border-right: 0; border-bottom: 1px solid var(--line); gap: 8px;
+  }
+  .brand { padding: 0; }
+  .nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    margin: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--sidebar); border-top: 1px solid var(--line);
+    backdrop-filter: blur(22px) saturate(120%);
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
+  }
+  .nav .nav-item {
+    flex-direction: column; justify-content: center; gap: 3px;
+    height: 46px; padding: 4px 2px; font-size: 11px; border-radius: 9px;
+  }
+  .nav .nav-item svg { width: 17px; height: 17px; }
+  .nav-label-full { display: none; }
+  .nav-label-short { display: inline; line-height: 1; }
+  .sidebar-foot {
+    margin-top: 0; padding-top: 0; display: flex; align-items: center; gap: 4px;
+  }
+  .sidebar-foot > .nav-item { display: none; }
+  .sidebar-dock {
+    margin-top: 0; padding-top: 0; border-top: 0; width: auto; min-height: 0; gap: 4px;
+  }
+  .auth-user-inline { flex: 0 0 auto; padding: 2px; cursor: pointer; }
+  .auth-user-email, #auth-logout-btn, .sidebar-gh-link { display: none !important; }
+  .main { padding: 16px 14px calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .atlas-toast { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); right: 14px; left: 14px; justify-content: space-between; }
   .struct-grid, .agent-tabs { grid-template-columns: 1fr; }
 }
 </style>
@@ -3181,23 +3211,23 @@ tr:last-child td { border-bottom: 0; }
     <nav class="nav" aria-label="主视图">
       <button class="nav-item active" data-view="digest">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-        <span>简报</span>
+        <span class="nav-label-full">简报</span><span class="nav-label-short">简报</span>
       </button>
       <button class="nav-item" data-view="radar">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        <span>项目库</span>
+        <span class="nav-label-full">项目库</span><span class="nav-label-short">项目库</span>
       </button>
       <button class="nav-item" data-view="funding">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-        <span>资金流向</span>
+        <span class="nav-label-full">资金流向</span><span class="nav-label-short">资金</span>
       </button>
       <button class="nav-item" data-view="investors">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 13v.01M9 17v.01"/></svg>
-        <span>机构追踪</span>
+        <span class="nav-label-full">机构追踪</span><span class="nav-label-short">机构</span>
       </button>
       <button class="nav-item" data-view="watched">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-        <span>我的关注</span>
+        <span class="nav-label-full">我的关注</span><span class="nav-label-short">关注</span>
       </button>
     </nav>
     <div class="sidebar-foot">
@@ -3228,7 +3258,7 @@ tr:last-child td { border-bottom: 0; }
           <button class="icon-btn" data-view="settings" title="偏好设置" aria-label="偏好设置">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <a class="icon-btn" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
+          <a class="icon-btn sidebar-gh-link" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
           </a>
         </div>
@@ -3441,6 +3471,15 @@ tr:last-child td { border-bottom: 0; }
     <section id="view-settings" hidden>
       <div class="page-head"><h1>设置</h1></div>
       <div class="settings-grid">
+        <div id="setting-account-card" class="setting-card" hidden>
+          <div class="setting-row">
+            <div><div class="setting-title">账号与关注同步</div><div id="setting-account-desc" class="setting-desc">邮箱验证码登录，跨设备同步关注清单</div></div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button id="setting-login-btn" class="chip" aria-pressed="true">邮箱登录</button>
+              <button id="setting-logout-btn" class="btn-xs" hidden>退出登录</button>
+            </div>
+          </div>
+        </div>
         <div class="setting-card">
           <div class="setting-row">
             <div><div class="setting-title">外观主题</div><div class="setting-desc">支持跟随系统或手动固定浅色/深色</div></div>
@@ -3492,6 +3531,17 @@ tr:last-child td { border-bottom: 0; }
             <div><div class="setting-title">数据与记录工具</div><div class="setting-desc">导出本地关注、跟进与备注的 JSON 备份</div></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button id="export-fb" class="btn-xs" hidden>导出反馈 JSON</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div><div class="setting-title">更多与关于</div><div class="setting-desc">Agent 数据接口、意见反馈、收录信源与开源仓库</div></div>
+            <div class="setting-links">
+              <button class="btn-xs" data-view="agent">Agent 接入</button>
+              <button id="setting-feedback-btn" class="btn-xs">意见反馈</button>
+              <button class="btn-xs" data-view="sources">收录信源</button>
+              <a class="btn-xs" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">GitHub ↗</a>
             </div>
           </div>
         </div>
@@ -3805,13 +3855,19 @@ function syncAuthUI() {
   const banner = document.getElementById('watched-login-banner');
   const bText = document.getElementById('watched-login-text');
   const bBtn = document.getElementById('watched-login-btn');
+  const sCard = document.getElementById('setting-account-card');
+  const sDesc = document.getElementById('setting-account-desc');
+  const sLogin = document.getElementById('setting-login-btn');
+  const sLogout = document.getElementById('setting-logout-btn');
   if (IS_LOCAL || !authState.available) {
     if (openBtn) openBtn.hidden = true;
     if (userBar) userBar.hidden = true;
     if (logoutBtn) logoutBtn.hidden = true;
     if (banner) banner.hidden = true;
+    if (sCard) sCard.hidden = true;
     return;
   }
+  if (sCard) sCard.hidden = false;
   if (authState.authenticated) {
     if (openBtn) openBtn.hidden = true;
     if (userBar) userBar.hidden = false;
@@ -3819,6 +3875,9 @@ function syncAuthUI() {
     const av = document.getElementById('auth-user-avatar');
     if (av) av.textContent = (authState.email || 'U').slice(0, 1).toUpperCase();
     if (emailEl) { emailEl.textContent = authState.email.split('@')[0] || authState.email; emailEl.title = authState.email; }
+    if (sDesc) sDesc.textContent = `当前已登录 ${authState.email} · 关注清单云端同步`;
+    if (sLogin) sLogin.hidden = true;
+    if (sLogout) sLogout.hidden = false;
     if (banner) {
       banner.hidden = false;
       bText.textContent = `已登录 ${authState.email} · 关注清单已在云端同步`;
@@ -3828,6 +3887,9 @@ function syncAuthUI() {
     if (openBtn) openBtn.hidden = false;
     if (userBar) userBar.hidden = true;
     if (logoutBtn) logoutBtn.hidden = true;
+    if (sDesc) sDesc.textContent = '邮箱验证码登录，跨设备同步关注清单';
+    if (sLogin) sLogin.hidden = false;
+    if (sLogout) sLogout.hidden = true;
     if (banner) {
       banner.hidden = false;
       bText.textContent = '当前关注暂存在本机浏览器，登录后可跨设备云端同步。';
@@ -3998,29 +4060,38 @@ if (authVerifyBtn) {
   };
 }
 
+const doLogout = async () => {
+  try { await fetch('/api/user/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
+  authState.authenticated = false;
+  authState.email = '';
+  authState.watchlist = {};
+  syncAuthUI();
+  renderAll();
+  showToast('已退出登录', false);
+};
 const authLogoutBtn = document.getElementById('auth-logout-btn');
-if (authLogoutBtn) {
-  authLogoutBtn.onclick = async () => {
-    try { await fetch('/api/user/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
-    authState.authenticated = false;
-    authState.email = '';
-    authState.watchlist = {};
-    syncAuthUI();
-    renderAll();
-    showToast('已退出登录', false);
-  };
-}
+if (authLogoutBtn) authLogoutBtn.onclick = doLogout;
+const settingLogoutBtn = document.getElementById('setting-logout-btn');
+if (settingLogoutBtn) settingLogoutBtn.onclick = doLogout;
+const settingLoginBtn = document.getElementById('setting-login-btn');
+if (settingLoginBtn) settingLoginBtn.onclick = openAuthModal;
+const authUserBarEl = document.getElementById('auth-user-bar');
+if (authUserBarEl) authUserBarEl.onclick = () => { if (window.innerWidth <= 820) setView('settings'); };
 
 const fbModal = document.getElementById('feedback-modal');
+const openFeedbackModal = () => {
+  if (!fbModal) return;
+  document.getElementById('fb-status').textContent = '';
+  const em = document.getElementById('fb-email-input');
+  if (em && !em.value && authState.email) em.value = authState.email;
+  fbModal.hidden = false;
+  document.getElementById('fb-msg-input').focus();
+};
 const openFbBtn = document.getElementById('open-feedback');
+const settingFbBtn = document.getElementById('setting-feedback-btn');
+if (settingFbBtn) settingFbBtn.onclick = openFeedbackModal;
 if (openFbBtn && fbModal) {
-  openFbBtn.onclick = () => {
-    document.getElementById('fb-status').textContent = '';
-    const em = document.getElementById('fb-email-input');
-    if (em && !em.value && authState.email) em.value = authState.email;
-    fbModal.hidden = false;
-    document.getElementById('fb-msg-input').focus();
-  };
+  openFbBtn.onclick = openFeedbackModal;
   document.getElementById('fb-close').onclick = () => { fbModal.hidden = true; };
   fbModal.onclick = e => { if (e.target === fbModal) fbModal.hidden = true; };
   document.getElementById('fb-submit-btn').onclick = async () => {
