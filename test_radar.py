@@ -660,6 +660,21 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(events[0]["amount_raw"], "$10M")
         self.assertEqual(set(events[0]["investors"]), {"a16z (Andreessen Horowitz)", "Sequoia Capital", "Lightspeed"})
 
+    def test_geekpark_parser_and_codex_provider(self):
+        gp_json = json.dumps({
+            "homepage_posts": [
+                {"post": {"id": 375235, "title": "国产具身机器人完成A轮融资", "abstract": "摘要内容", "published_at": "2026-08-12T10:00:00+08:00"}}
+            ]
+        })
+        items = radar.parse_source_payload("geekpark_json_paged", gp_json)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["url"], "https://www.geekpark.net/news/375235")
+        self.assertEqual(items[0]["published"], "2026-08-12")
+
+        with patch.dict(os.environ, {"ATLAS_LLM_PROVIDER": "codex"}, clear=True):
+            cfg = radar.resolve_llm_config("screen")
+            self.assertEqual((cfg["provider"], cfg["protocol"]), ("codex", "codex_cli"))
+
     def test_backfill_collect_and_skip_existing_digests(self):
         slices = radar._month_unix_slices("2026-01-01", "2026-03-10")
         self.assertEqual([s[2] for s in slices], ["2026-01", "2026-02", "2026-03"])

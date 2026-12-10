@@ -241,10 +241,13 @@ SOURCES = [
     ("投中网 ChinaVenture", "chinaventure_html", "cn_vc", "https://www.chinaventure.com.cn/"),
     ("极客公园 GeekPark", "rss", "cn_tech", "https://www.geekpark.net/rss"),
     ("量子位 QbitAI", "rss_paged", "cn_tech", "https://www.qbitai.com/feed"),
-    ("爱范儿 ifanr", "rss", "cn_tech", "https://www.ifanr.com/feed"),
+    ("爱范儿 ifanr", "rss_paged", "cn_tech", "https://www.ifanr.com/feed"),
     ("雷峰网 Leiphone", "rss", "cn_tech", "https://www.leiphone.com/feed"),
     ("钛媒体 TMTPost", "rss", "cn_vc", "https://www.tmtpost.com/rss"),
     ("少数派 SSPai", "rss", "cn_tech", "https://sspai.com/feed"),
+    ("投资界 AI", "pedaily_channel_paged", "cn_vc", "https://news.pedaily.cn/i-ai/"),
+    ("投资界 硬科技", "pedaily_channel_paged", "cn_vc", "https://news.pedaily.cn/i-hardware/"),
+    ("极客公园 API", "geekpark_json_paged", "cn_tech", "https://mainssl.geekpark.net/api/v2"),
 ]
 
 BACKFILL_SOURCES = {
@@ -255,6 +258,12 @@ BACKFILL_SOURCES = {
     "Show HN",
     "量子位 QbitAI",
     "投资界 Pedaily",
+}
+CN_BACKFILL_SOURCES = {
+    "投资界 AI",
+    "投资界 硬科技",
+    "极客公园 API",
+    "爱范儿 ifanr",
 }
 
 SCHEMA = """
@@ -750,6 +759,31 @@ def parse_miracleplus_posts(raw_html, fallback_date=None):
     return items
 
 
+def parse_geekpark_json(raw_json, fallback_date=None):
+    """Parse GeekPark v2 homepage JSON API items."""
+    data = json.loads(raw_json)
+    posts = data.get("homepage_posts") or data.get("posts") or []
+    out = []
+    seen = set()
+    for entry in posts:
+        post = entry.get("post") if isinstance(entry, dict) and isinstance(entry.get("post"), dict) else entry
+        if not isinstance(post, dict):
+            continue
+        pid = post.get("id")
+        title = re.sub(r"\s+", " ", html.unescape(str(post.get("title") or ""))).strip()
+        if not pid or not title:
+            continue
+        link = f"https://www.geekpark.net/news/{pid}"
+        if link in seen:
+            continue
+        seen.add(link)
+        pub_raw = post.get("published_at") or ""
+        pub = pub_raw[:10] if re.match(r"\d{4}-\d{2}-\d{2}", pub_raw) else (fallback_date or today_str())
+        summary = re.sub(r"\s+", " ", html.unescape(str(post.get("abstract") or ""))).strip()[:900]
+        out.append({"title": title, "url": link, "published": pub, "summary": summary, "extra": {"tags": post.get("tags") or []}})
+    return out
+
+
 def parse_source_payload(kind, raw_text, fallback_date=None):
     """Dispatch fetched source payload to the appropriate parser."""
     if kind in ("rss", "rss_paged", "atom"):
@@ -758,8 +792,10 @@ def parse_source_payload(kind, raw_text, fallback_date=None):
         return parse_yc_launches(raw_text, fallback_date)
     if kind in ("hn_json", "hn_json_paged"):
         return parse_show_hn(raw_text, fallback_date)
-    if kind in ("pedaily_html", "pedaily_paged"):
+    if kind in ("pedaily_html", "pedaily_paged", "pedaily_channel_paged"):
         return parse_pedaily_html(raw_text, fallback_date)
+    if kind == "geekpark_json_paged":
+        return parse_geekpark_json(raw_text, fallback_date)
     if kind == "chinaventure_html":
         return parse_chinaventure_html(raw_text, fallback_date)
     if kind == "miracleplus_posts":
@@ -820,6 +856,14 @@ def _iter_backfill_urls(kind, base_url, since_date, end_date, max_pages=200, min
         pe_base = "https://pe.pedaily.cn"
         for p in range(1, max_pages + 1):
             yield (f"p{p}", f"{pe_base}/{p}/")
+    elif kind == "pedaily_channel_paged":
+        root_u = base_url.rstrip("/")
+        for p in range(1, max_pages + 1):
+            yield (f"p{p}", f"{root_u}/{p}/")
+    elif kind == "geekpark_json_paged":
+        sep = "&" if "?" in base_url else "?"
+        for p in range(1, max_pages + 1):
+            yield (f"p{p}", f"{base_url}{sep}page={p}")
     elif kind == "hn_json_paged":
         for start_ts, end_ts, m_label in _month_unix_slices(since_date, end_date):
             for p in range(20):
@@ -840,6 +884,7 @@ def collect(
     since=None,
     max_pages=200,
     backfill_only=False,
+    cn_backfill_only=False,
     exclude_sources=None,
     min_hn_points=30,
 ):
@@ -857,6 +902,8 @@ def collect(
         if source_filter and name != source_filter:
             continue
         if name in excluded:
+            continue
+        if since and cn_backfill_only and not source_filter and name not in CN_BACKFILL_SOURCES:
             continue
         if since and backfill_only and not source_filter and name not in BACKFILL_SOURCES:
             continue
@@ -1178,11 +1225,75 @@ def resolve_llm_config(stage="enrich", provider_override=None):
             "api_key": an_key,
             "model": an_model,
         }
+    if provider == "codex":
+        codex_bin = (os.environ.get("CODEX_BIN") or "codex").strip()
+        codex_model = (os.environ.get("ATLAS_CODEX_MODEL") or "").strip()
+        return {
+            "protocol": "codex_cli",
+            "provider": "codex",
+            "endpoint": codex_bin,
+            "api_key": "",
+            "model": codex_model or "codex-default",
+        }
     raise ValueError(f"不支持的 LLM 提供商: {provider}")
+
+
+def _call_llm_codex(cfg, stage, system_prompt, user_prompt, items_count=1):
+    """Execute non-interactive `codex exec` using local ChatGPT/Codex quota (read-only ephemeral)."""
+    import tempfile
+    codex_bin = cfg["endpoint"]
+    model = cfg["model"]
+    combined_prompt = (
+        f"[SYSTEM INSTRUCTIONS]\n{system_prompt}\n\n"
+        f"[USER INPUT]\n{user_prompt}\n\n"
+        "IMPORTANT: Do NOT run shell commands or inspect files. Output ONLY the valid JSON requested above."
+    )
+    t0 = time.monotonic()
+    with tempfile.NamedTemporaryFile(prefix="atlas_codex_", suffix=".txt", delete=False) as tf:
+        out_path = Path(tf.name)
+    try:
+        cmd = [codex_bin, "exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-o", str(out_path)]
+        if model and model != "codex-default":
+            cmd.extend(["-m", model])
+        cmd.append("-")
+        proc = subprocess.run(
+            cmd,
+            input=combined_prompt.encode("utf-8"),
+            capture_output=True,
+            timeout=240,
+            check=False,
+        )
+        text = out_path.read_text(encoding="utf-8", errors="replace").strip() if out_path.exists() else ""
+        if proc.returncode != 0 or not text:
+            err_msg = (proc.stderr.decode("utf-8", "replace") or proc.stdout.decode("utf-8", "replace")).strip()
+            raise RuntimeError(err_msg[-300:] or f"codex exec exit {proc.returncode}")
+        parsed = parse_json_response(text)
+        return parsed, {
+            "time": now_iso(), "stage": stage, "model": model, "items_count": items_count,
+            "input_tokens": 0, "output_tokens": 0,
+            "duration_ms": int((time.monotonic() - t0) * 1000),
+            "status": "成功", "message": "",
+        }
+    except Exception as exc:
+        meta = {
+            "time": now_iso(), "stage": stage, "model": model, "items_count": items_count,
+            "input_tokens": 0, "output_tokens": 0,
+            "duration_ms": int((time.monotonic() - t0) * 1000),
+            "status": "失败", "message": str(exc)[:300],
+        }
+        exc.llm_meta = meta
+        raise
+    finally:
+        try:
+            out_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _call_llm_http_single(cfg, stage, system_prompt, user_prompt, items_count=1, max_tokens=4096):
     """Execute a single LLM HTTP request against one resolved provider config."""
+    if cfg["protocol"] == "codex_cli":
+        return _call_llm_codex(cfg, stage, system_prompt, user_prompt, items_count=items_count)
     model = cfg["model"]
     endpoint = cfg["endpoint"]
     key = cfg["api_key"]
@@ -5229,6 +5340,7 @@ def main():
     a.add_argument("--since", default=None, help="按发布日期回溯至 YYYY-MM-DD（自动翻页并按月切片 Show HN）")
     a.add_argument("--max-pages", type=int, default=200, help="--since 模式下单信源最大翻页数")
     a.add_argument("--backfill-only", action="store_true", help="--since 模式下仅采集支持深度回溯的核心信源")
+    a.add_argument("--cn-backfill-only", action="store_true", help="--since 模式下仅采集 4 个中文深度回溯信源")
     a.add_argument("--exclude-sources", default="", help="跳过指定信源（逗号分隔）")
     a.add_argument("--min-hn-points", type=int, default=30, help="--since 模式下 Show HN 最低点赞门槛")
 
@@ -5300,6 +5412,7 @@ def main():
             since=args.since,
             max_pages=args.max_pages,
             backfill_only=args.backfill_only,
+            cn_backfill_only=args.cn_backfill_only,
             exclude_sources=excludes,
             min_hn_points=args.min_hn_points,
         ))
