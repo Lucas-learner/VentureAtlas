@@ -2970,8 +2970,16 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
   padding: 11px 14px; border-radius: var(--radius); border: 1px solid var(--line-strong);
   background: var(--surface); margin-bottom: 14px; max-width: 860px; font-size: 13px; color: var(--ink-body);
 }
-.auth-user-pill { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; font-size: 12px; color: var(--ink-body); border-radius: 7px; background: var(--surface-soft); }
-.auth-user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 128px; }
+.auth-user-pill { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; font-size: 12px; color: var(--ink-body); border-radius: 9px; background: var(--surface); border: 1px solid var(--line); }
+.auth-avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.auth-user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.sidebar-account { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.auth-cta-btn {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 550; cursor: pointer;
+}
+.auth-cta-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--surface-soft); }
 .atlas-toast {
   position: fixed; right: 20px; bottom: 20px; z-index: 60;
   background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px;
@@ -3149,13 +3157,17 @@ tr:last-child td { border-bottom: 0; }
       <button class="nav-quiet" data-view="sources"><span id="nav-sources-label">信源清单</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span></button>
       <button class="nav-quiet" data-view="agent"><span>Agent 接入</span></button>
       <button class="nav-quiet" data-view="settings"><span>设置</span></button>
+      <a class="nav-quiet" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener" style="text-decoration:none"><span>GitHub 开源</span><span style="opacity:.6">↗</span></a>
       <button id="open-add" class="nav-quiet" hidden>+ 收录链接</button>
-      <button id="open-auth" class="nav-quiet" hidden><span>登录同步关注</span></button>
-      <div id="auth-user-bar" class="auth-user-pill" hidden>
-        <span id="auth-user-email" class="auth-user-email"></span>
-        <button id="auth-logout-btn" class="link-btn" style="font-size:11.5px;color:var(--muted)">退出</button>
+      <div class="sidebar-account">
+        <button id="open-auth" class="auth-cta-btn" hidden>邮箱登录 · 同步关注</button>
+        <div id="auth-user-bar" class="auth-user-pill" hidden>
+          <span id="auth-user-avatar" class="auth-avatar">U</span>
+          <span id="auth-user-email" class="auth-user-email"></span>
+          <button id="auth-logout-btn" class="link-btn" style="font-size:11.5px;color:var(--muted);flex-shrink:0">退出</button>
+        </div>
+        <div id="gen-time" class="meta" style="padding:0 4px;font-size:11.5px"></div>
       </div>
-      <div id="gen-time" class="meta" style="padding:2px 10px"></div>
     </div>
   </aside>
 
@@ -3582,8 +3594,8 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
   </div>
 </div>
 
-<div id="auth-modal" class="modal-bg" hidden>
-  <div class="modal-box" style="max-width:400px">
+<div id="auth-modal" class="drawer-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" style="max-width:400px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <strong>邮箱登录 · 同步关注</strong>
       <button id="auth-close" class="btn-xs">关闭</button>
@@ -3711,6 +3723,8 @@ function syncAuthUI() {
   if (authState.authenticated) {
     if (openBtn) openBtn.hidden = true;
     if (userBar) userBar.hidden = false;
+    const av = document.getElementById('auth-user-avatar');
+    if (av) av.textContent = (authState.email || 'U').slice(0, 1).toUpperCase();
     if (emailEl) { emailEl.textContent = authState.email; emailEl.title = authState.email; }
     if (banner) {
       banner.hidden = false;
@@ -4503,6 +4517,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     closeDrawer();
     document.getElementById('add-modal').hidden = true;
+    if (authModal) authModal.hidden = true;
   }
 });
 
