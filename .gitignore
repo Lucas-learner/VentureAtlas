@@ -6,6 +6,7 @@ var/*.sqlite3
 var/*.sqlite3-*
 var/radar_export.json
 var/daily.log
+var/backfill_*.log
 var/dist/
 var/.run.lock/
 sources.local.json

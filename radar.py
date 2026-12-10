@@ -2,7 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 import hashlib
 import html
@@ -64,6 +64,16 @@ SOURCES = [
     ("钛媒体 TMTPost", "rss", "cn_vc", "https://www.tmtpost.com/rss"),
     ("少数派 SSPai", "rss", "cn_tech", "https://sspai.com/feed"),
 ]
+
+BACKFILL_SOURCES = {
+    "TechCrunch AI",
+    "Crunchbase News",
+    "The Robot Report",
+    "YC Launches",
+    "Show HN",
+    "量子位 QbitAI",
+    "投资界 Pedaily",
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS raw_items(
@@ -595,61 +605,229 @@ def build_page_urls(kind, base_url, pages):
     return [base_url]
 
 
-def collect(db, source_filter=None, pages=1):
-    """Fetch all configured + local sources, upsert raw_items, and log runs."""
+def _month_unix_slices(since_date, end_date):
+    """Split [since_date, end_date] into UTC monthly (start_ts, end_ts, label) slices."""
+    start_dt = datetime.strptime(since_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    end_dt = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1)
+    slices = []
+    cur = start_dt
+    while cur < end_dt:
+        if cur.month == 12:
+            nxt = cur.replace(year=cur.year + 1, month=1, day=1)
+        else:
+            nxt = cur.replace(month=cur.month + 1, day=1)
+        slice_end = min(nxt, end_dt)
+        slices.append((int(cur.timestamp()), int(slice_end.timestamp()), cur.strftime("%Y-%m")))
+        cur = slice_end
+    return slices
+
+
+def _iter_backfill_urls(kind, base_url, since_date, end_date, max_pages=200, min_hn_points=30):
+    """Yield (page_label, url) pairs for historical backfill up to max_pages."""
+    if kind == "rss_paged":
+        yield ("p1", base_url)
+        sep = "&" if "?" in base_url else "?"
+        for p in range(2, max_pages + 1):
+            yield (f"p{p}", f"{base_url}{sep}paged={p}")
+    elif kind == "yc_json_paged":
+        sep = "&" if "?" in base_url else "?"
+        for p in range(max_pages):
+            yield (f"p{p}", f"{base_url}{sep}page={p}")
+    elif kind == "pedaily_paged":
+        # Use PE/VC investment channel for dense historical funding coverage (~14 pages/year)
+        pe_base = "https://pe.pedaily.cn"
+        for p in range(1, max_pages + 1):
+            yield (f"p{p}", f"{pe_base}/{p}/")
+    elif kind == "hn_json_paged":
+        for start_ts, end_ts, m_label in _month_unix_slices(since_date, end_date):
+            for p in range(20):
+                url = (
+                    "https://hn.algolia.com/api/v1/search_by_date?tags=show_hn"
+                    f"&numericFilters=points%3E{int(min_hn_points)},created_at_i%3E={start_ts},created_at_i%3C{end_ts}"
+                    f"&hitsPerPage=50&page={p}"
+                )
+                yield (f"{m_label}#p{p}", url)
+    else:
+        yield ("p1", base_url)
+
+
+def collect(
+    db,
+    source_filter=None,
+    pages=1,
+    since=None,
+    max_pages=200,
+    backfill_only=False,
+    exclude_sources=None,
+    min_hn_points=30,
+):
+    """Fetch all configured + local sources, upsert raw_items, and log runs.
+
+    When `since` (YYYY-MM-DD) is set, paginates backwards until items are older than `since`
+    (with monthly slicing for Show HN and PE/VC channel pagination for Pedaily).
+    """
     ts = now_iso()
     today = today_str()
     has_failure = False
+    excluded = {s.strip() for s in (exclude_sources or []) if s and s.strip()}
+
     for name, kind, group, url in get_all_sources():
         if source_filter and name != source_filter:
             continue
+        if name in excluded:
+            continue
+        if since and backfill_only and not source_filter and name not in BACKFILL_SOURCES:
+            continue
+
         found = added = 0
         status = "成功"
         msg = ""
-        page_urls = build_page_urls(kind, url, pages)
         seen_urls = set()
-        try:
-            for idx, page_url in enumerate(page_urls):
-                try:
-                    raw_text = fetch_url(page_url)
-                    items = parse_source_payload(kind, raw_text, fallback_date=today)
-                except Exception as exc:
-                    if idx == 0:
-                        raise
-                    msg = f"第{idx+1}页停止: {str(exc)[:120]}"
-                    break
-                if not items:
-                    if idx == 0 and kind != "miracleplus_posts":
-                        raise ValueError("解析结果为空，需检查信源格式")
-                    break
-                new_on_page = 0
-                with db:
-                    for item in items:
-                        if item["url"] in seen_urls:
-                            continue
-                        seen_urls.add(item["url"])
-                        found += 1
-                        new_on_page += 1
-                        cur = db.execute(
-                            """INSERT OR IGNORE INTO raw_items
-                               (url, source, source_group, title, published, discovered, summary, extra_json, digest)
-                               VALUES(?,?,?,?,?,?,?,?,?)""",
-                            (
-                                item["url"], name, group, item["title"], item["published"],
-                                ts, item.get("summary", ""), dump_json(item.get("extra", {})),
-                                hashlib.sha256((item["title"] + item.get("summary", "")).encode()).hexdigest()[:16],
-                            ),
-                        )
-                        added += cur.rowcount
-                if new_on_page == 0:
-                    break
-        except Exception as exc:
-            status = "失败"
-            msg = str(exc)[:300]
-            has_failure = True
+
+        if since:
+            try:
+                if kind == "hn_json_paged":
+                    for start_ts, end_ts, m_label in _month_unix_slices(since, today):
+                        for p in range(20):
+                            page_url = (
+                                "https://hn.algolia.com/api/v1/search_by_date?tags=show_hn"
+                                f"&numericFilters=points%3E{int(min_hn_points)},created_at_i%3E={start_ts},created_at_i%3C{end_ts}"
+                                f"&hitsPerPage=50&page={p}"
+                            )
+                            raw_text = fetch_url(page_url)
+                            items = parse_source_payload(kind, raw_text, fallback_date=today)
+                            if not items:
+                                break
+                            new_on_page = 0
+                            with db:
+                                for item in items:
+                                    pub = item.get("published") or ""
+                                    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", pub) and pub < since:
+                                        continue
+                                    if item["url"] in seen_urls:
+                                        continue
+                                    seen_urls.add(item["url"])
+                                    found += 1
+                                    new_on_page += 1
+                                    cur = db.execute(
+                                        """INSERT OR IGNORE INTO raw_items
+                                           (url, source, source_group, title, published, discovered, summary, extra_json, digest)
+                                           VALUES(?,?,?,?,?,?,?,?,?)""",
+                                        (
+                                            item["url"], name, group, item["title"], pub,
+                                            ts, item.get("summary", ""), dump_json(item.get("extra", {})),
+                                            hashlib.sha256((item["title"] + item.get("summary", "")).encode()).hexdigest()[:16],
+                                        ),
+                                    )
+                                    added += cur.rowcount
+                            if len(items) < 50 or new_on_page == 0:
+                                break
+                            time.sleep(0.25)
+                else:
+                    pages_fetched = 0
+                    for idx, (label, page_url) in enumerate(
+                        _iter_backfill_urls(kind, url, since, today, max_pages=max_pages, min_hn_points=min_hn_points)
+                    ):
+                        if idx > 0:
+                            time.sleep(0.35)
+                        try:
+                            raw_text = fetch_url(page_url)
+                            items = parse_source_payload(kind, raw_text, fallback_date=today)
+                        except Exception as exc:
+                            if idx == 0:
+                                raise
+                            msg = f"第{idx+1}页({label})停止: {str(exc)[:120]}"
+                            break
+                        if not items:
+                            if idx == 0 and kind != "miracleplus_posts":
+                                raise ValueError("解析结果为空，需检查信源格式")
+                            break
+                        pages_fetched += 1
+                        valid_dates = [
+                            item["published"]
+                            for item in items
+                            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", item.get("published") or "")
+                        ]
+                        oldest_on_page = min(valid_dates) if valid_dates else ""
+                        new_on_page = 0
+                        with db:
+                            for item in items:
+                                pub = item.get("published") or ""
+                                if re.fullmatch(r"\d{4}-\d{2}-\d{2}", pub) and pub < since:
+                                    continue
+                                if item["url"] in seen_urls:
+                                    continue
+                                seen_urls.add(item["url"])
+                                found += 1
+                                new_on_page += 1
+                                cur = db.execute(
+                                    """INSERT OR IGNORE INTO raw_items
+                                       (url, source, source_group, title, published, discovered, summary, extra_json, digest)
+                                       VALUES(?,?,?,?,?,?,?,?,?)""",
+                                    (
+                                        item["url"], name, group, item["title"], pub,
+                                        ts, item.get("summary", ""), dump_json(item.get("extra", {})),
+                                        hashlib.sha256((item["title"] + item.get("summary", "")).encode()).hexdigest()[:16],
+                                    ),
+                                )
+                                added += cur.rowcount
+                        if pages_fetched % 15 == 0:
+                            print(dump_json({"source": name, "page": label, "oldest": oldest_on_page, "found": found, "added": added}), flush=True)
+                        if oldest_on_page and oldest_on_page < since:
+                            msg = f"已回溯至 {oldest_on_page}（共 {pages_fetched} 页）"
+                            break
+                        if new_on_page == 0:
+                            msg = f"第{idx+1}页无新条目停止"
+                            break
+            except Exception as exc:
+                status = "失败"
+                msg = str(exc)[:300]
+                has_failure = True
+        else:
+            page_urls = build_page_urls(kind, url, pages)
+            try:
+                for idx, page_url in enumerate(page_urls):
+                    try:
+                        raw_text = fetch_url(page_url)
+                        items = parse_source_payload(kind, raw_text, fallback_date=today)
+                    except Exception as exc:
+                        if idx == 0:
+                            raise
+                        msg = f"第{idx+1}页停止: {str(exc)[:120]}"
+                        break
+                    if not items:
+                        if idx == 0 and kind != "miracleplus_posts":
+                            raise ValueError("解析结果为空，需检查信源格式")
+                        break
+                    new_on_page = 0
+                    with db:
+                        for item in items:
+                            if item["url"] in seen_urls:
+                                continue
+                            seen_urls.add(item["url"])
+                            found += 1
+                            new_on_page += 1
+                            cur = db.execute(
+                                """INSERT OR IGNORE INTO raw_items
+                                   (url, source, source_group, title, published, discovered, summary, extra_json, digest)
+                                   VALUES(?,?,?,?,?,?,?,?,?)""",
+                                (
+                                    item["url"], name, group, item["title"], item["published"],
+                                    ts, item.get("summary", ""), dump_json(item.get("extra", {})),
+                                    hashlib.sha256((item["title"] + item.get("summary", "")).encode()).hexdigest()[:16],
+                                ),
+                            )
+                            added += cur.rowcount
+                    if new_on_page == 0:
+                        break
+            except Exception as exc:
+                status = "失败"
+                msg = str(exc)[:300]
+                has_failure = True
+
         with db:
             db.execute("INSERT INTO runs VALUES(?,?,?,?,?,?)", (ts, name, status, found, added, msg))
-        print(dump_json({"source": name, "status": status, "found": found, "added": added, "error": msg}))
+        print(dump_json({"source": name, "status": status, "found": found, "added": added, "error": msg}), flush=True)
     return has_failure
 
 
@@ -1698,7 +1876,7 @@ def _sanitize_digest_sections(raw_llm, items, period_funding, fallback):
     }
 
 
-def generate_digests(db, period="all", use_llm=True, limit_periods=6):
+def generate_digests(db, period="all", use_llm=True, limit_periods=6, skip_existing=False):
     """Build daily/weekly/monthly digests from projects and signals with graceful deterministic fallback."""
     payload = build_export_payload(db, mode="local")
     projects = payload["projects"]
@@ -1725,6 +1903,15 @@ def generate_digests(db, period="all", use_llm=True, limit_periods=6):
 
         sorted_keys = sorted(grouped.keys(), reverse=True)
         for idx_k, pkey in enumerate(sorted_keys[:limit_periods]):
+            if skip_existing:
+                existing = db.execute(
+                    "SELECT summary, sections_json FROM digests WHERE period_type=? AND period_key=?",
+                    (ptype, pkey),
+                ).fetchone()
+                if existing:
+                    has_body = bool((existing[1] or "").strip()) if ptype in ("week", "month") else bool((existing[0] or "").strip())
+                    if has_body:
+                        continue
             items = grouped[pkey]
             prev_pkey = sorted_keys[idx_k + 1] if (idx_k + 1) < len(sorted_keys) else None
             prev_items = grouped.get(prev_pkey, []) if prev_pkey else []
@@ -2884,7 +3071,7 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
 
 <script id="atlas-data" type="application/json">__ATLAS_DATA__</script>
 <script>
-const DATA = JSON.parse(document.getElementById('atlas-data').textContent);
+function bootAtlas(DATA) {
 const IS_LOCAL = DATA.mode === 'local';
 const FB_KEY = 'venture-atlas.feedback.v4';
 const PREFS_KEY = 'venture-atlas.prefs.v1';
@@ -4011,15 +4198,33 @@ syncFundingChips();
 renderAll();
 applyHashRoute();
 window.addEventListener('hashchange', applyHashRoute);
+}
+
+(async () => {
+  const raw = JSON.parse(document.getElementById('atlas-data').textContent);
+  if (raw && raw._data_url) {
+    try {
+      const resp = await fetch(raw._data_url, { cache: 'default' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      bootAtlas(await resp.json());
+    } catch (err) {
+      const m = document.querySelector('main');
+      if (m) m.innerHTML = '<div class="empty">数据加载失败：' + String(err) + '，请刷新重试。</div>';
+    }
+  } else {
+    bootAtlas(raw);
+  }
+})();
 </script>
 </body>
 </html>
 """
 
 
-def render_html(payload):
-    """Render self-contained HTML dashboard from export payload."""
-    safe_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+def render_html(payload, data_url=None):
+    """Render HTML dashboard from export payload (inline JSON or async data_url shell)."""
+    embedded = {"_data_url": data_url} if data_url else payload
+    safe_json = json.dumps(embedded, ensure_ascii=False).replace("</", "<\\/")
     return HTML_TEMPLATE.replace("__ATLAS_DATA__", safe_json)
 
 
@@ -4186,7 +4391,7 @@ def export_dashboard(db, html_out=DEFAULT_HTML, json_out=DEFAULT_EXPORT_JSON, ag
     if agent_dir is not None:
         ad = Path(agent_dir)
         ad.mkdir(parents=True, exist_ok=True)
-        (ad / "index.html").write_text(html_text, encoding="utf-8")
+        (ad / "index.html").write_text(render_html(payload, data_url="/api/latest.json"), encoding="utf-8")
         export_agent_bundle(payload, ad, base_url=base_url)
     return {
         "projects": len(payload["projects"]),
@@ -4288,6 +4493,11 @@ def main():
     a = sub.add_parser("collect", help="采集全部内置与本地信源")
     a.add_argument("--source", default=None, help="仅采集指定信源名称")
     a.add_argument("--pages", type=int, default=1, help="分页采集页数（如 3 可拉长至近月窗口）")
+    a.add_argument("--since", default=None, help="按发布日期回溯至 YYYY-MM-DD（自动翻页并按月切片 Show HN）")
+    a.add_argument("--max-pages", type=int, default=200, help="--since 模式下单信源最大翻页数")
+    a.add_argument("--backfill-only", action="store_true", help="--since 模式下仅采集支持深度回溯的核心信源")
+    a.add_argument("--exclude-sources", default="", help="跳过指定信源（逗号分隔）")
+    a.add_argument("--min-hn-points", type=int, default=30, help="--since 模式下 Show HN 最低点赞门槛")
 
     a = sub.add_parser("screen", help="Stage 1: LLM 批量粗筛")
     a.add_argument("--limit", type=int, default=160)
@@ -4306,6 +4516,7 @@ def main():
     a.add_argument("--period", choices=["all", "day", "week", "month"], default="all")
     a.add_argument("--limit-periods", type=int, default=6, help="最多重生成最近 N 期")
     a.add_argument("--no-llm", action="store_true", help="跳过 LLM 导语，纯本地聚合生成")
+    a.add_argument("--skip-existing", action="store_true", help="跳过已有正文的期数（便于历史补跑断点续跑）")
 
     a = sub.add_parser("memo", help="为指定项目生成 1 页初筛备忘录")
     a.add_argument("project_id")
@@ -4347,7 +4558,17 @@ def main():
     ensure_schema(db)
 
     if args.command == "collect":
-        return int(collect(db, source_filter=args.source, pages=args.pages))
+        excludes = [x.strip() for x in (args.exclude_sources or "").split(",") if x.strip()]
+        return int(collect(
+            db,
+            source_filter=args.source,
+            pages=args.pages,
+            since=args.since,
+            max_pages=args.max_pages,
+            backfill_only=args.backfill_only,
+            exclude_sources=excludes,
+            min_hn_points=args.min_hn_points,
+        ))
     if args.command == "screen":
         print(dump_json(screen(db, limit=args.limit, batch_size=args.batch_size, workers=args.workers)))
     elif args.command == "enrich":
@@ -4355,7 +4576,13 @@ def main():
     elif args.command == "add":
         print(dump_json(add_url_item(db, args.url, source=args.source)))
     elif args.command == "digest":
-        print(dump_json(generate_digests(db, period=args.period, use_llm=not args.no_llm, limit_periods=args.limit_periods)))
+        print(dump_json(generate_digests(
+            db,
+            period=args.period,
+            use_llm=not args.no_llm,
+            limit_periods=args.limit_periods,
+            skip_existing=args.skip_existing,
+        )))
     elif args.command == "memo":
         print(dump_json(generate_memo(db, args.project_id)))
     elif args.command == "reset-cards":

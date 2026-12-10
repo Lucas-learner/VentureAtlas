@@ -591,6 +591,48 @@ class RadarTests(unittest.TestCase):
             self.assertNotIn("<select", html_txt)
             self.assertIn("view-agent", html_txt)
             self.assertIn("把投迹接进你的 AI", html_txt)
+            self.assertIn('"_data_url": "/api/latest.json"', html_txt)
+            standalone_txt = html_out.read_text(encoding="utf-8")
+            self.assertNotIn('"_data_url"', standalone_txt)
+            self.assertIn("HoloArm", standalone_txt)
+
+    def test_backfill_collect_and_skip_existing_digests(self):
+        slices = radar._month_unix_slices("2026-01-01", "2026-03-10")
+        self.assertEqual([s[2] for s in slices], ["2026-01", "2026-02", "2026-03"])
+
+        rss_p1 = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
+          <item><title>New AI</title><link>https://tc.local/1</link><pubDate>Tue, 05 May 2026 10:00:00 +0000</pubDate></item>
+        </channel></rss>"""
+        rss_p2 = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
+          <item><title>Old AI</title><link>https://tc.local/0</link><pubDate>Mon, 20 Apr 2026 10:00:00 +0000</pubDate></item>
+        </channel></rss>"""
+        sources = [
+            ("TechCrunch AI", "rss_paged", "global_news", "https://tc.local/feed/"),
+            ("SiliconANGLE", "rss_paged", "global_news", "https://sa.local/feed/"),
+        ]
+        with patch.object(radar, "get_all_sources", return_value=sources), \
+             patch("radar.fetch_url", side_effect=[rss_p1, rss_p2]) as mock_fetch, \
+             patch("radar.time.sleep"), \
+             contextlib.redirect_stdout(io.StringIO()):
+            failed = radar.collect(self.db, since="2026-05-01", max_pages=10, backfill_only=True)
+        self.assertFalse(failed)
+        self.assertEqual(mock_fetch.call_count, 2)
+        urls = [r[0] for r in self.db.execute("SELECT url FROM raw_items").fetchall()]
+        self.assertEqual(urls, ["https://tc.local/1"])
+
+        # Verify skip_existing avoids regenerating existing digests
+        card = {
+            "project_name": "SkipDemo", "aliases": [], "canonical_url": "https://skip.local",
+            "domain": "AI 应用", "sub_sector": "企业工作流Agent", "entity_type": "创业团队",
+            "market": "美国", "one_liner": "demo", "lead": "demo lead",
+            "signal_date": "2026-05-05", "signal_type": "产品发布", "signal_summary": "launched",
+            "evidence_label": "TC", "open_question": "q", "funding": None,
+        }
+        radar.upsert_enriched_project(self.db, "https://tc.local/1", "TechCrunch AI", "https://tc.local/1", card)
+        first = radar.generate_digests(self.db, period="month", use_llm=False, limit_periods=12, skip_existing=True)
+        self.assertEqual(len(first), 1)
+        second = radar.generate_digests(self.db, period="month", use_llm=False, limit_periods=12, skip_existing=True)
+        self.assertEqual(second, [])
 
 
 if __name__ == "__main__":
