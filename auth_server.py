@@ -85,6 +85,9 @@ def ensure_auth_schema(db):
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA foreign_keys=ON")
     db.executescript(SCHEMA)
+    cols = {r[1] for r in db.execute("PRAGMA table_info(users)").fetchall()}
+    if "display_name" not in cols:
+        db.execute("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''")
     db.commit()
 
 
@@ -218,16 +221,18 @@ class AuthStore:
                 raise ValueError("验证码不正确")
 
             db.execute("DELETE FROM login_codes WHERE email=?", (email,))
-            u = db.execute("SELECT id, email FROM users WHERE email=?", (email,)).fetchone()
+            u = db.execute("SELECT id, email, display_name FROM users WHERE email=?", (email,)).fetchone()
             if u:
                 user_id = int(u["id"])
+                display_name = u["display_name"] or ""
                 db.execute("UPDATE users SET last_login_at=? WHERE id=?", (ts, user_id))
             else:
                 cur = db.execute(
-                    "INSERT INTO users(email, created_at, last_login_at) VALUES(?,?,?)",
-                    (email, ts, ts),
+                    "INSERT INTO users(email, display_name, created_at, last_login_at) VALUES(?,?,?,?)",
+                    (email, "", ts, ts),
                 )
                 user_id = int(cur.lastrowid)
+                display_name = ""
 
             raw_token = secrets.token_urlsafe(32)
             tok_hash = _hash_secret(raw_token, "session")
@@ -237,7 +242,7 @@ class AuthStore:
                 (tok_hash, user_id, exp_ts, ts),
             )
             wl = self._load_watchlist(db, user_id)
-        return raw_token, {"authenticated": True, "email": email, "watchlist": wl}
+        return raw_token, {"authenticated": True, "email": email, "display_name": display_name, "watchlist": wl}
 
     def get_session_user(self, raw_token):
         if not raw_token:
@@ -246,7 +251,7 @@ class AuthStore:
         now = int(time.time())
         with self._connect() as db:
             row = db.execute(
-                """SELECT u.id, u.email, s.expires_at
+                """SELECT u.id, u.email, u.display_name, s.expires_at
                    FROM sessions s JOIN users u ON u.id = s.user_id
                    WHERE s.token_hash=?""",
                 (tok_hash,),
@@ -257,7 +262,20 @@ class AuthStore:
                 db.execute("DELETE FROM sessions WHERE token_hash=?", (tok_hash,))
                 return None
             wl = self._load_watchlist(db, int(row["id"]))
-            return {"user_id": int(row["id"]), "email": row["email"], "watchlist": wl}
+            return {
+                "user_id": int(row["id"]),
+                "email": row["email"],
+                "display_name": row["display_name"] or "",
+                "watchlist": wl,
+            }
+
+    def update_profile(self, user_id, display_name):
+        name = re.sub(r"\s+", " ", str(display_name or "")).strip()
+        if len(name) > 24:
+            raise ValueError("名称请控制在 24 字以内")
+        with self._connect() as db:
+            db.execute("UPDATE users SET display_name=? WHERE id=?", (name, user_id))
+        return {"ok": True, "display_name": name}
 
     def logout(self, raw_token):
         if not raw_token:
@@ -384,9 +402,14 @@ def create_auth_server(db_path, host="127.0.0.1", port=8531, send_fn=None, secur
             if path == "/api/user/me":
                 user = store.get_session_user(self._session_token())
                 if not user:
-                    self._send_json(200, {"authenticated": False, "email": "", "watchlist": {}})
+                    self._send_json(200, {"authenticated": False, "email": "", "display_name": "", "watchlist": {}})
                 else:
-                    self._send_json(200, {"authenticated": True, "email": user["email"], "watchlist": user["watchlist"]})
+                    self._send_json(200, {
+                        "authenticated": True,
+                        "email": user["email"],
+                        "display_name": user.get("display_name") or "",
+                        "watchlist": user["watchlist"],
+                    })
                 return
             self._send_json(404, {"error": "Not found"})
 
@@ -415,6 +438,14 @@ def create_auth_server(db_path, host="127.0.0.1", port=8531, send_fn=None, secur
                         return
                     wl = store.merge_watchlist(user["user_id"], body.get("items") or [])
                     self._send_json(200, {"ok": True, "watchlist": wl})
+                    return
+                if path == "/api/user/profile":
+                    user = store.get_session_user(self._session_token())
+                    if not user:
+                        self._send_json(401, {"error": "未登录"})
+                        return
+                    res = store.update_profile(user["user_id"], body.get("display_name"))
+                    self._send_json(200, res)
                     return
                 if path == "/api/user/feedback":
                     user = store.get_session_user(self._session_token())

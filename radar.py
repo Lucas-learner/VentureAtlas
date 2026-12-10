@@ -3131,11 +3131,25 @@ tr:last-child td { border-bottom: 0; }
 .pop-item[aria-selected="true"] { background: var(--nav-active); font-weight: 600; }
 .date-range-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: -2px 0 10px; font-size: 12.5px; color: var(--muted); }
 .date-range-row input[type="date"] { padding: 4px 8px; font-size: 12.5px; }
-.settings-grid { display: grid; gap: 12px; }
-.setting-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); display: grid; gap: 10px; }
-.setting-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.setting-title { font-size: 14px; font-weight: 600; }
+.settings-grid { display: grid; gap: 20px; max-width: 720px; }
+.setting-group { display: grid; gap: 8px; }
+.setting-group-title { font-size: 12px; font-weight: 600; color: var(--muted); padding-left: 4px; letter-spacing: 0.02em; }
+.setting-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.setting-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+.setting-row:last-child { border-bottom: 0; }
+.setting-nav-row {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 13px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  background: transparent; color: var(--ink); font-size: 14px; font-weight: 500;
+  text-align: left; text-decoration: none; cursor: pointer;
+}
+.setting-nav-row:last-child { border-bottom: 0; }
+.setting-nav-row:hover { background: var(--surface-soft); }
+.setting-nav-arrow { color: var(--faint); font-size: 15px; line-height: 1; }
+.setting-title { font-size: 14px; font-weight: 550; }
 .setting-desc { font-size: 12.5px; color: var(--muted); }
+.setting-name-wrap { display: flex; align-items: center; gap: 6px; }
+.setting-name-wrap input { height: 30px; padding: 0 10px; font-size: 13px; width: 170px; max-width: 48vw; }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
 .public-foot { margin-top: auto; padding-top: 24px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .agent-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
@@ -3196,12 +3210,10 @@ tr:last-child td { border-bottom: 0; }
   .sidebar-foot {
     margin-top: 0; padding-top: 0; display: flex; align-items: center; gap: 4px;
   }
-  .sidebar-foot > .nav-item { display: none; }
   .sidebar-dock {
     margin-top: 0; padding-top: 0; border-top: 0; width: auto; min-height: 0; gap: 4px;
   }
-  .auth-user-inline { flex: 0 0 auto; padding: 2px; cursor: pointer; }
-  .auth-user-email, #auth-logout-btn, .sidebar-gh-link { display: none !important; }
+  .settings-entry-label { display: none; }
   .main { padding: 16px 14px calc(76px + env(safe-area-inset-bottom, 0px)); }
   .atlas-toast { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); right: 14px; left: 14px; justify-content: space-between; }
   .struct-grid, .agent-tabs { grid-template-columns: 1fr; }
@@ -3244,36 +3256,19 @@ tr:last-child td { border-bottom: 0; }
       </button>
     </nav>
     <div class="sidebar-foot">
-      <button class="nav-item" data-view="agent">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
-        <span>Agent 接入</span>
-      </button>
-      <button id="open-feedback" class="nav-item">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span>反馈</span>
-      </button>
       <div class="sidebar-dock">
         <button id="open-auth" class="auth-login-inline" hidden>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span>登录</span>
         </button>
-        <div id="auth-user-bar" class="auth-user-inline" hidden>
-          <span id="auth-user-avatar" class="auth-avatar">U</span>
-          <span id="auth-user-email" class="auth-user-email"></span>
-        </div>
         <div class="sidebar-icons" style="margin-left:auto">
-          <button id="auth-logout-btn" class="icon-btn" hidden title="退出登录" aria-label="退出登录">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          </button>
           <button id="open-add" class="icon-btn" hidden title="收录链接" aria-label="收录链接">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
-          <button class="icon-btn" data-view="settings" title="偏好设置" aria-label="偏好设置">
+          <button class="auth-login-inline" data-view="settings" title="设置" aria-label="设置">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="settings-entry-label">设置</span>
           </button>
-          <a class="icon-btn sidebar-gh-link" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
-          </a>
         </div>
       </div>
     </div>
@@ -3495,78 +3490,93 @@ tr:last-child td { border-bottom: 0; }
     <section id="view-settings" hidden>
       <div class="page-head"><h1>设置</h1></div>
       <div class="settings-grid">
-        <div id="setting-account-card" class="setting-card" hidden>
-          <div class="setting-row">
-            <div><div class="setting-title">账号与关注同步</div><div id="setting-account-desc" class="setting-desc">邮箱验证码登录，跨设备同步关注清单</div></div>
-            <div style="display:flex;gap:8px;align-items:center">
+        <div id="setting-account-group" class="setting-group" hidden>
+          <div class="setting-group-title">账号</div>
+          <div class="setting-card">
+            <div id="setting-logged-out-row" class="setting-row">
+              <div class="setting-title">未登录</div>
               <button id="setting-login-btn" class="chip" aria-pressed="true">邮箱登录</button>
-              <button id="setting-logout-btn" class="btn-xs" hidden>退出登录</button>
+            </div>
+            <div id="setting-email-row" class="setting-row" hidden>
+              <div class="setting-title">邮箱</div>
+              <span id="setting-account-email" class="setting-desc"></span>
+            </div>
+            <div id="setting-name-row" class="setting-row" hidden>
+              <div class="setting-title">显示名称</div>
+              <div class="setting-name-wrap">
+                <input id="setting-name-input" type="text" maxlength="24" placeholder="输入名称">
+                <button id="setting-name-save" class="btn-xs">保存</button>
+              </div>
+            </div>
+            <div id="setting-logout-row" class="setting-row" hidden>
+              <div class="setting-title">退出当前账号</div>
+              <button id="setting-logout-btn" class="btn-xs">退出登录</button>
             </div>
           </div>
         </div>
-        <div class="setting-card">
-          <div class="setting-row">
-            <div><div class="setting-title">外观主题</div><div class="setting-desc">支持跟随系统或手动固定浅色/深色</div></div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="chip theme-chip" data-set-theme="system" aria-pressed="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>跟随系统</button>
-              <button class="chip theme-chip" data-set-theme="light" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>浅色</button>
-              <button class="chip theme-chip" data-set-theme="dark" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>深色</button>
+
+        <div class="setting-group">
+          <div class="setting-group-title">偏好</div>
+          <div class="setting-card">
+            <div class="setting-row">
+              <div class="setting-title">外观</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="chip theme-chip" data-set-theme="system" aria-pressed="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>跟随系统</button>
+                <button class="chip theme-chip" data-set-theme="light" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>浅色</button>
+                <button class="chip theme-chip" data-set-theme="dark" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>深色</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-title">密度</div>
+              <div style="display:flex;gap:6px">
+                <button class="chip" data-set-density="comfortable" aria-pressed="true">舒适卡片</button>
+                <button class="chip" data-set-density="compact" aria-pressed="false">紧凑列表</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-title">默认时间</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="chip" data-set-days="7" aria-pressed="false">近 7 天</button>
+                <button class="chip" data-set-days="30" aria-pressed="true">近 30 天</button>
+                <button class="chip" data-set-days="90" aria-pressed="false">近 90 天</button>
+                <button class="chip" data-set-days="0" aria-pressed="false">全部</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-title">默认主体</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="chip" data-set-ent="创业团队" aria-pressed="false">创业团队</button>
+                <button class="chip" data-set-ent="大厂新品" aria-pressed="false">大厂新品</button>
+                <button class="chip" data-set-ent="开源项目" aria-pressed="false">开源项目</button>
+              </div>
+            </div>
+            <div id="setting-noise-card" class="setting-row" hidden>
+              <div class="setting-title">隐藏已标噪音</div>
+              <button id="set-hide-noise" class="chip" aria-pressed="true">已开启</button>
+            </div>
+            <div id="setting-tools-card" class="setting-row" hidden>
+              <div class="setting-title">本地反馈备份</div>
+              <button id="export-fb" class="btn-xs" hidden>导出 JSON</button>
             </div>
           </div>
         </div>
-        <div class="setting-card">
-          <div class="setting-row">
-            <div><div class="setting-title">卡片显示密度</div><div class="setting-desc">统一作用于简报、项目库与我的关注</div></div>
-            <div style="display:flex;gap:6px">
-              <button class="chip" data-set-density="comfortable" aria-pressed="true">舒适卡片</button>
-              <button class="chip" data-set-density="compact" aria-pressed="false">紧凑列表</button>
-            </div>
-          </div>
-        </div>
-        <div class="setting-card">
-          <div class="setting-row">
-            <div><div class="setting-title">默认日期范围</div><div class="setting-desc">打开项目库与资金流向时默认加载的时间窗口</div></div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="chip" data-set-days="7" aria-pressed="false">近 7 天</button>
-              <button class="chip" data-set-days="30" aria-pressed="true">近 30 天</button>
-              <button class="chip" data-set-days="90" aria-pressed="false">近 90 天</button>
-              <button class="chip" data-set-days="0" aria-pressed="false">全部时间</button>
-            </div>
-          </div>
-        </div>
-        <div class="setting-card">
-          <div class="setting-row">
-            <div><div class="setting-title">默认主体范围（多选）</div><div class="setting-desc">都不选则默认展示全部主体</div></div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="chip" data-set-ent="创业团队" aria-pressed="false">创业团队</button>
-              <button class="chip" data-set-ent="大厂新品" aria-pressed="false">大厂新品</button>
-              <button class="chip" data-set-ent="开源项目" aria-pressed="false">开源项目</button>
-            </div>
-          </div>
-        </div>
-        <div id="setting-noise-card" class="setting-card" hidden>
-          <div class="setting-row">
-            <div><div class="setting-title">隐藏已标噪音</div><div class="setting-desc">在简报与项目库中隐藏已标记为噪音的公司</div></div>
-            <button id="set-hide-noise" class="chip" aria-pressed="true">已开启</button>
-          </div>
-        </div>
-        <div id="setting-tools-card" class="setting-card" hidden>
-          <div class="setting-row">
-            <div><div class="setting-title">数据与记录工具</div><div class="setting-desc">导出本地关注、跟进与备注的 JSON 备份</div></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button id="export-fb" class="btn-xs" hidden>导出反馈 JSON</button>
-            </div>
-          </div>
-        </div>
-        <div class="setting-card">
-          <div class="setting-row">
-            <div><div class="setting-title">更多与关于</div><div class="setting-desc">Agent 数据接口、意见反馈、收录信源与开源仓库</div></div>
-            <div class="setting-links">
-              <button class="btn-xs" data-view="agent">Agent 接入</button>
-              <button id="setting-feedback-btn" class="btn-xs">意见反馈</button>
-              <button class="btn-xs" data-view="sources">收录信源</button>
-              <a class="btn-xs" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">GitHub ↗</a>
-            </div>
+
+        <div class="setting-group">
+          <div class="setting-group-title">关于</div>
+          <div class="setting-card">
+            <button class="setting-nav-row" data-view="agent">
+              <span>Agent 接入</span><span class="setting-nav-arrow">›</span>
+            </button>
+            <button class="setting-nav-row" data-view="sources">
+              <span style="display:inline-flex;align-items:center;gap:6px"><span id="nav-sources-label">收录信源</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span></span>
+              <span class="setting-nav-arrow">›</span>
+            </button>
+            <button id="setting-feedback-btn" class="setting-nav-row">
+              <span>意见反馈</span><span class="setting-nav-arrow">›</span>
+            </button>
+            <a class="setting-nav-row" href="https://github.com/Lucas-learner/VentureAtlas" target="_blank" rel="noopener">
+              <span>GitHub</span><span class="setting-nav-arrow">↗</span>
+            </a>
           </div>
         </div>
       </div>
@@ -3668,9 +3678,6 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
 
     <footer class="public-foot">
       <span>投迹 · 公开信源整理，仅供参考</span>
-      <button class="link-btn" data-view="sources" style="font-weight:500;color:var(--muted);display:inline-flex;align-items:center;gap:4px">
-        <span id="nav-sources-label">收录信源</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span>
-      </button>
     </footer>
   </main>
 </div>
@@ -3857,7 +3864,7 @@ if (IS_LOCAL) {
   document.getElementById('nav-sources-label').textContent = '信源状态';
 }
 
-const authState = { checked: false, available: false, authenticated: false, email: '', watchlist: {}, promptedToast: false };
+const authState = { checked: false, available: false, authenticated: false, email: '', display_name: '', watchlist: {}, promptedToast: false };
 let toastTimer = null;
 function showToast(msg, withLoginBtn = false) {
   const box = document.getElementById('atlas-toast');
@@ -3873,47 +3880,46 @@ function showToast(msg, withLoginBtn = false) {
 
 function syncAuthUI() {
   const openBtn = document.getElementById('open-auth');
-  const userBar = document.getElementById('auth-user-bar');
-  const logoutBtn = document.getElementById('auth-logout-btn');
-  const emailEl = document.getElementById('auth-user-email');
   const banner = document.getElementById('watched-login-banner');
   const bText = document.getElementById('watched-login-text');
   const bBtn = document.getElementById('watched-login-btn');
-  const sCard = document.getElementById('setting-account-card');
-  const sDesc = document.getElementById('setting-account-desc');
-  const sLogin = document.getElementById('setting-login-btn');
-  const sLogout = document.getElementById('setting-logout-btn');
+  const sGroup = document.getElementById('setting-account-group');
+  const sOutRow = document.getElementById('setting-logged-out-row');
+  const sEmailRow = document.getElementById('setting-email-row');
+  const sEmailVal = document.getElementById('setting-account-email');
+  const sNameRow = document.getElementById('setting-name-row');
+  const sNameInput = document.getElementById('setting-name-input');
+  const sLogoutRow = document.getElementById('setting-logout-row');
   if (IS_LOCAL || !authState.available) {
     if (openBtn) openBtn.hidden = true;
-    if (userBar) userBar.hidden = true;
-    if (logoutBtn) logoutBtn.hidden = true;
     if (banner) banner.hidden = true;
-    if (sCard) sCard.hidden = true;
+    if (sGroup) sGroup.hidden = true;
     return;
   }
-  if (sCard) sCard.hidden = false;
+  if (sGroup) sGroup.hidden = false;
   if (authState.authenticated) {
     if (openBtn) openBtn.hidden = true;
-    if (userBar) userBar.hidden = false;
-    if (logoutBtn) logoutBtn.hidden = false;
-    const av = document.getElementById('auth-user-avatar');
-    if (av) av.textContent = (authState.email || 'U').slice(0, 1).toUpperCase();
-    if (emailEl) { emailEl.textContent = authState.email.split('@')[0] || authState.email; emailEl.title = authState.email; }
-    if (sDesc) sDesc.textContent = `当前已登录 ${authState.email} · 关注清单云端同步`;
-    if (sLogin) sLogin.hidden = true;
-    if (sLogout) sLogout.hidden = false;
+    if (sOutRow) sOutRow.hidden = true;
+    if (sEmailRow) sEmailRow.hidden = false;
+    if (sEmailVal) sEmailVal.textContent = authState.email;
+    if (sNameRow) sNameRow.hidden = false;
+    if (sNameInput && document.activeElement !== sNameInput) {
+      sNameInput.value = authState.display_name || '';
+      sNameInput.placeholder = (authState.email.split('@')[0] || '输入名称');
+    }
+    if (sLogoutRow) sLogoutRow.hidden = false;
+    const shown = authState.display_name || authState.email;
     if (banner) {
       banner.hidden = false;
-      bText.textContent = `已登录 ${authState.email} · 关注清单已在云端同步`;
+      bText.textContent = `已登录 ${shown} · 关注清单云端同步`;
       bBtn.hidden = true;
     }
   } else {
     if (openBtn) openBtn.hidden = false;
-    if (userBar) userBar.hidden = true;
-    if (logoutBtn) logoutBtn.hidden = true;
-    if (sDesc) sDesc.textContent = '邮箱验证码登录，跨设备同步关注清单';
-    if (sLogin) sLogin.hidden = false;
-    if (sLogout) sLogout.hidden = true;
+    if (sOutRow) sOutRow.hidden = false;
+    if (sEmailRow) sEmailRow.hidden = true;
+    if (sNameRow) sNameRow.hidden = true;
+    if (sLogoutRow) sLogoutRow.hidden = true;
     if (banner) {
       banner.hidden = false;
       bText.textContent = '当前关注暂存在本机浏览器，登录后可跨设备云端同步。';
@@ -3932,6 +3938,7 @@ async function initPublicAuth() {
     authState.checked = true;
     authState.authenticated = Boolean(data.authenticated);
     authState.email = data.email || '';
+    authState.display_name = data.display_name || '';
     authState.watchlist = data.watchlist || {};
     syncAuthUI();
     renderAll();
@@ -4057,6 +4064,7 @@ if (authVerifyBtn) {
       if (!res.ok) throw new Error(d.error || '验证失败');
       authState.authenticated = true;
       authState.email = d.email || email;
+      authState.display_name = d.display_name || '';
       authState.watchlist = d.watchlist || {};
 
       const localItems = Object.entries(localStore)
@@ -4088,19 +4096,38 @@ const doLogout = async () => {
   try { await fetch('/api/user/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
   authState.authenticated = false;
   authState.email = '';
+  authState.display_name = '';
   authState.watchlist = {};
   syncAuthUI();
   renderAll();
   showToast('已退出登录', false);
 };
-const authLogoutBtn = document.getElementById('auth-logout-btn');
-if (authLogoutBtn) authLogoutBtn.onclick = doLogout;
 const settingLogoutBtn = document.getElementById('setting-logout-btn');
 if (settingLogoutBtn) settingLogoutBtn.onclick = doLogout;
 const settingLoginBtn = document.getElementById('setting-login-btn');
 if (settingLoginBtn) settingLoginBtn.onclick = openAuthModal;
-const authUserBarEl = document.getElementById('auth-user-bar');
-if (authUserBarEl) authUserBarEl.onclick = () => { if (window.innerWidth <= 820) setView('settings'); };
+const settingNameSave = document.getElementById('setting-name-save');
+if (settingNameSave) {
+  settingNameSave.onclick = async () => {
+    const inp = document.getElementById('setting-name-input');
+    const name = (inp ? inp.value : '').trim();
+    try {
+      const res = await fetch('/api/user/profile', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ display_name: name }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || '保存失败');
+      authState.display_name = d.display_name || '';
+      syncAuthUI();
+      showToast('已更新显示名称', false);
+    } catch (err) {
+      showToast(err.message || '保存失败', false);
+    }
+  };
+}
 
 const fbModal = document.getElementById('feedback-modal');
 const openFeedbackModal = () => {
@@ -4111,11 +4138,9 @@ const openFeedbackModal = () => {
   fbModal.hidden = false;
   document.getElementById('fb-msg-input').focus();
 };
-const openFbBtn = document.getElementById('open-feedback');
 const settingFbBtn = document.getElementById('setting-feedback-btn');
-if (settingFbBtn) settingFbBtn.onclick = openFeedbackModal;
-if (openFbBtn && fbModal) {
-  openFbBtn.onclick = openFeedbackModal;
+if (settingFbBtn && fbModal) {
+  settingFbBtn.onclick = openFeedbackModal;
   document.getElementById('fb-close').onclick = () => { fbModal.hidden = true; };
   fbModal.onclick = e => { if (e.target === fbModal) fbModal.hidden = true; };
   document.getElementById('fb-submit-btn').onclick = async () => {

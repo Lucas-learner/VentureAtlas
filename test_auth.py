@@ -96,6 +96,14 @@ class AuthServerTests(unittest.TestCase):
         self.assertEqual(st_u, 200)
         self.assertEqual(set(d_u["watchlist"].keys()), {"p2"})
 
+        # Update display_name and verify in /api/user/me
+        st_pr, d_pr, _ = self._req("POST", "/api/user/profile", {"display_name": "Lucas"}, cookie=cookie_kv)
+        self.assertEqual(st_pr, 200)
+        self.assertEqual(d_pr["display_name"], "Lucas")
+        st_me1, d_me1, _ = self._req("GET", "/api/user/me", cookie=cookie_kv)
+        self.assertEqual(st_me1, 200)
+        self.assertEqual(d_me1["display_name"], "Lucas")
+
         # Submit user feedback (both logged-in and guest)
         st_fb, d_fb, _ = self._req("POST", "/api/user/feedback", {"message": "希望机构追踪增加按轮次筛选", "page_view": "investors"}, cookie=cookie_kv)
         self.assertEqual(st_fb, 200)
