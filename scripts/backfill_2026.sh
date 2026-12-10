@@ -101,5 +101,5 @@ PY
 log "=== 2026 历史补跑全部完成：$SUMMARY ==="
 
 if command -v notify >/dev/null 2>&1; then
-  notify --level ok --title "投迹 · 2026 全年数据补跑完成" --url "https://atlas.zhang.sarl/" "$SUMMARY" --allow-unconfigured || true
+  notify --level ok --title "投迹 · 2026 全年数据补跑完成" --url "https://atlas.zhang.sarl/" --body "$SUMMARY" --allow-unconfigured || true
 fi
