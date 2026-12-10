@@ -253,7 +253,7 @@ def ensure_schema(db):
             db.execute("ALTER TABLE digests ADD COLUMN sections_json TEXT NOT NULL DEFAULT '{}'")
 
 
-def fetch_url(url, max_time=20):
+def fetch_url(url, max_time=35):
     """Fetch HTTPS/HTTP content via curl without bypassing anti-bot walls."""
     proc = subprocess.run(
         [
@@ -2134,7 +2134,7 @@ def build_export_payload(db, mode="public"):
             "first_seen": first_s,
             "updated_at": upd,
             "signals": sigs,
-            "memo": memo_map.get(pid),
+            "memo": memo_map.get(pid) if mode == "local" else None,
             "feedback": feedback_map.get(pid) if mode == "local" else None,
         })
 
@@ -2215,6 +2215,11 @@ HTML_TEMPLATE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="投迹 Venture Atlas — 追踪早期 AI 硬件与 AI 应用创业项目、一级市场融资脉冲与主题化周报/月报">
+<meta property="og:title" content="投迹 · Venture Atlas — AI 硬件与应用投研雷达">
+<meta property="og:description" content="追踪早期 AI 硬件与 AI 应用创业项目、一级市场融资脉冲与主题化周报/月报">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1d1f'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E">
 <title>投迹 · Venture Atlas</title>
 <style>
 :root {
@@ -2452,6 +2457,7 @@ tr:last-child td { border-bottom: 0; }
 .setting-title { font-size: 14px; font-weight: 600; }
 .setting-desc { font-size: 12.5px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
+.public-foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); max-width: 860px; }
 [hidden] { display: none !important; }
 @media (max-width: 820px) {
   .app-shell { grid-template-columns: 1fr; }
@@ -2488,7 +2494,10 @@ tr:last-child td { border-bottom: 0; }
     <section id="view-digest">
       <div class="page-head">
         <h1 id="digest-title">简报</h1>
-        <button id="copy-digest-md" class="btn-xs">复制 Markdown</button>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button id="copy-digest-link" class="btn-xs">复制链接</button>
+          <button id="copy-digest-md" class="btn-xs">复制 Markdown</button>
+        </div>
       </div>
       <div class="chip-bar" id="digest-type-chips">
         <button class="chip" data-ptype="day" aria-pressed="false">日报</button>
@@ -2680,6 +2689,7 @@ tr:last-child td { border-bottom: 0; }
         </div>
       </div>
     </section>
+    <footer class="public-foot">投迹 Venture Atlas · 基于公开科技媒体与一级市场信源自动整理，仅供参考，不构成投资建议</footer>
   </main>
 </div>
 
@@ -2692,6 +2702,7 @@ tr:last-child td { border-bottom: 0; }
         <div id="drawer-aliases" class="aliases"></div>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
+        <button id="drawer-copy-link" class="btn-xs">复制链接</button>
         <button id="drawer-watch" class="btn-xs">关注</button>
         <button id="drawer-close" class="btn-xs" aria-label="关闭档案">关闭</button>
       </div>
@@ -2849,8 +2860,15 @@ if ((DATA.sources || []).some(s => s.last_status === '失败')) {
 }
 
 // Navigation
+function setHash(h) {
+  try {
+    if (h) history.replaceState(null, '', h);
+    else if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  } catch {}
+}
+
 let activeView = 'digest';
-function switchView(v) {
+function switchView(v, opts = {}) {
   activeView = v;
   for (const b of document.querySelectorAll('[data-view]')) {
     b.classList.toggle('active', b.dataset.view === v);
@@ -2861,6 +2879,7 @@ function switchView(v) {
   document.getElementById('view-watched').hidden = v !== 'watched';
   document.getElementById('view-sources').hidden = v !== 'sources';
   document.getElementById('view-settings').hidden = v !== 'settings';
+  if (!opts.keepHash && v !== 'digest') setHash('#view=' + v);
   renderAll();
 }
 for (const b of document.querySelectorAll('[data-view]')) {
@@ -3246,6 +3265,14 @@ function openDrawer(pid) {
   syncDrawerControls(pid);
   renderDrawerMemo(p);
   drawerWrap.hidden = false;
+  setHash('#company=' + encodeURIComponent(p.id));
+  const copyLinkBtn = document.getElementById('drawer-copy-link');
+  copyLinkBtn.onclick = () => {
+    const shareUrl = location.origin + location.pathname + '#company=' + encodeURIComponent(p.id);
+    if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(() => {});
+    copyLinkBtn.textContent = '已复制';
+    setTimeout(() => { copyLinkBtn.textContent = '复制链接'; }, 1500);
+  };
 }
 
 function renderDrawerMemo(p) {
@@ -3320,11 +3347,20 @@ function syncDrawerControls(pid) {
   }
 }
 
-document.getElementById('drawer-close').onclick = () => { state.openPid = ''; drawerWrap.hidden = true; };
-drawerWrap.onclick = e => { if (e.target === drawerWrap) { state.openPid = ''; drawerWrap.hidden = true; } };
+function closeDrawer() {
+  state.openPid = '';
+  drawerWrap.hidden = true;
+  if ((location.hash || '').startsWith('#company=')) {
+    if (activeView === 'digest' && state.pkey) setHash(`#digest=${state.ptype}:${state.pkey}`);
+    else if (activeView !== 'digest') setHash('#view=' + activeView);
+    else setHash('');
+  }
+}
+document.getElementById('drawer-close').onclick = closeDrawer;
+drawerWrap.onclick = e => { if (e.target === drawerWrap) closeDrawer(); };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    state.openPid = ''; drawerWrap.hidden = true;
+    closeDrawer();
     document.getElementById('add-modal').hidden = true;
   }
 });
@@ -3492,6 +3528,9 @@ function renderDigest() {
   }
 
   document.getElementById('digest-title').textContent = cur.title;
+  if (activeView === 'digest' && !(location.hash || '').startsWith('#company=')) {
+    setHash(`#digest=${state.ptype}:${cur.period_key}`);
+  }
   const m = cur.metrics || {};
   const sec = cur.sections || {};
   const isRichReport = state.ptype !== 'day' && Array.isArray(sec.themes) && sec.themes.length > 0;
@@ -3711,6 +3750,14 @@ function renderDigest() {
     fBox.hidden = true;
   }
 
+  const copyLinkBtn = document.getElementById('copy-digest-link');
+  copyLinkBtn.onclick = () => {
+    const shareUrl = location.origin + location.pathname + `#digest=${state.ptype}:${cur.period_key}`;
+    if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(() => {});
+    copyLinkBtn.textContent = '已复制';
+    setTimeout(() => { copyLinkBtn.textContent = '复制链接'; }, 1500);
+  };
+
   const copyBtn = document.getElementById('copy-digest-md');
   copyBtn.onclick = () => {
     if (navigator.clipboard) navigator.clipboard.writeText(cur.markdown || '').catch(() => {});
@@ -3765,10 +3812,42 @@ document.getElementById('export-fb').onclick = () => {
   a.click();
 };
 
+function applyHashRoute() {
+  const h = (location.hash || '').replace(/^#/, '');
+  if (!h) return;
+  if (h.startsWith('digest=')) {
+    const parts = h.slice(7).split(':');
+    const pt = parts[0];
+    const pk = decodeURIComponent(parts.slice(1).join(':') || '');
+    if (pt === 'day' || pt === 'week' || pt === 'month') {
+      state.ptype = pt;
+      state.pkey = pk;
+      for (const x of document.querySelectorAll('#digest-type-chips [data-ptype]')) {
+        x.setAttribute('aria-pressed', String(x.dataset.ptype === pt));
+      }
+      switchView('digest', { keepHash: true });
+    }
+    return;
+  }
+  if (h.startsWith('company=')) {
+    const pid = decodeURIComponent(h.slice(8));
+    if (DATA.projects.some(p => p.id === pid)) openDrawer(pid);
+    return;
+  }
+  if (h.startsWith('view=')) {
+    const v = h.slice(5);
+    if (['digest', 'radar', 'funding', 'watched', 'sources', 'settings'].includes(v)) {
+      switchView(v, { keepHash: true });
+    }
+  }
+}
+
 applyPrefsToUI();
 syncRadarFilterChips();
 syncFundingChips();
 renderAll();
+applyHashRoute();
+window.addEventListener('hashchange', applyHashRoute);
 </script>
 </body>
 </html>
@@ -3905,6 +3984,7 @@ def main():
 
     a = sub.add_parser("digest", help="生成日/周/月简报")
     a.add_argument("--period", choices=["all", "day", "week", "month"], default="all")
+    a.add_argument("--limit-periods", type=int, default=6, help="最多重生成最近 N 期")
     a.add_argument("--no-llm", action="store_true", help="跳过 LLM 导语，纯本地聚合生成")
 
     a = sub.add_parser("memo", help="为指定项目生成 1 页初筛备忘录")
@@ -3953,7 +4033,7 @@ def main():
     elif args.command == "add":
         print(dump_json(add_url_item(db, args.url, source=args.source)))
     elif args.command == "digest":
-        print(dump_json(generate_digests(db, period=args.period, use_llm=not args.no_llm)))
+        print(dump_json(generate_digests(db, period=args.period, use_llm=not args.no_llm, limit_periods=args.limit_periods)))
     elif args.command == "memo":
         print(dump_json(generate_memo(db, args.project_id)))
     elif args.command == "reset-cards":

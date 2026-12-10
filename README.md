@@ -2,7 +2,9 @@
 
 面向早期投资研究者的 **AI 硬件与 AI 应用早期项目雷达 + 一级市场资金动向观测台**。
 
-[打开公开只读看板](pilot/radar.html)，或运行 `python3 radar.py serve` 打开本地自用工作台（`http://127.0.0.1:8765/`，所有关注、已读、标噪、备注、1 页初筛备忘录与链接剪藏实时直写 SQLite，无需账号登录）。
+[打开公开只读看板（`https://atlas.zhang.sarl/`）](https://atlas.zhang.sarl/) 或本地离线预览 [pilot/radar.html](pilot/radar.html)；运行 `python3 radar.py serve` 打开本地自用工作台（`http://127.0.0.1:8765/`，所有关注、已读、标噪、备注、1 页初筛备忘录与链接剪藏实时直写 SQLite，无需账号登录）。
+
+支持 URL Hash 直达分享：`#digest=week:2026-W50`、`#company=<id>`、`#view=funding`。
 
 ## 核心设计
 
@@ -36,10 +38,18 @@ python3 radar.py export --out pilot/radar.html
 python3 radar.py stats
 ```
 
-一键每日全流程脚本（输出写入 `var/daily.log`）：
+分级定时跑批与自动上线（macOS `launchd` 已托管，日志写入 `var/daily.log`）：
+
+| 任务 | 触发时间 | 执行动作 |
+|---|---|---|
+| 日更采集与日报 | 每天 `08:30` | `./scripts/daily_run.sh --mode daily`（检查 WechRss → 采集 → 粗筛 → 建卡 → 生成近 2 日日报 → 发布 `atlas.zhang.sarl` → 飞书推送日报） |
+| 周报定稿 | 每周一 `09:00` | `./scripts/daily_run.sh --mode weekly`（主题化重生成本周/上周周报 → 发布 → 飞书推送周报） |
+| 月报定稿 | 每月 1 日 `09:15` | `./scripts/daily_run.sh --mode monthly`（生成月报 → 发布 → 飞书推送月报） |
+
+手动仅导出并同步公开站：
 
 ```sh
-./scripts/daily_run.sh
+./scripts/publish.sh
 ```
 
 运行单元测试：
@@ -51,6 +61,8 @@ python3 -m unittest -v test_atlas
 
 ## 文档索引
 
+- [后续升级路线图（P1/P2）](docs/roadmap.md)
+- [通用飞书通知 CLI 配置与用法](docs/notifications.md)
 - [微信公众号信源接入与双模式说明](docs/wechat-sources.md)
 - [VC 周报筛选口径对标（阿尔法公社、嘉程资本等）](docs/vc-weekly-benchmark.md)
 - [前端设计规范（参考 GoalCal 审美体系）](docs/ui-design-spec.md)

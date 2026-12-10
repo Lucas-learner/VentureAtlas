@@ -284,6 +284,7 @@ class RadarTests(unittest.TestCase):
                 "简报", "日报", "周报", "月报", "复制 Markdown", "drawer-memo",
                 "设置", "舒适卡片", "紧凑列表", "digest-period-btn", "r-from", "r-to",
                 "digest-themes", "digest-structure", "digest-bigtech", "digest-questions",
+                "og:title", "public-foot", "copy-digest-link", "drawer-copy-link", "applyHashRoute",
                 "具身与机器人", "世界模型与物理AI",
                 "项目库", "资金流向", "我的关注", "细分赛道分布", "投资轮次", "高频投资方",
                 "产品形态与业务", "company-drawer", "site-search", "汉阳科技"
@@ -303,7 +304,14 @@ class RadarTests(unittest.TestCase):
             self.assertEqual(payload_with_digest["digests"]["week"][0]["period_label"], "12月7日–12月13日")
             self.assertIn("汉阳科技", payload_with_digest["digests"]["week"][0]["markdown"])
 
-            local_html = radar.render_html(radar.build_export_payload(self.db, mode="local"))
+            with self.db:
+                self.db.execute("INSERT INTO memos VALUES(?,?,?)", (pid, "# 内部备忘录\n约聊重点", "2026-12-10T00:00:00Z"))
+            public_with_memo = radar.build_export_payload(self.db, mode="public")
+            self.assertIsNone(public_with_memo["projects"][0]["memo"])
+            local_with_memo = radar.build_export_payload(self.db, mode="local")
+            self.assertIn("内部备忘录", local_with_memo["projects"][0]["memo"]["markdown"])
+
+            local_html = radar.render_html(local_with_memo)
             self.assertIn('"mode": "local"', local_html)
 
             # Test local HTTP server GET /, POST /api/feedback, and POST /api/memo
@@ -456,6 +464,9 @@ class RadarTests(unittest.TestCase):
             pids[c["project_name"]] = pid
 
         radar.generate_digests(self.db, period="week", use_llm=False)
+        only_one_day = radar.generate_digests(self.db, period="day", use_llm=False, limit_periods=1)
+        self.assertEqual(len(only_one_day), 1)
+        self.assertEqual(only_one_day[0]["period_key"], "2026-12-08")
         payload = radar.build_export_payload(self.db, mode="public")
         weeks = payload["digests"]["week"]
         self.assertEqual(len(weeks), 2)
