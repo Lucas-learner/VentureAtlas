@@ -39,7 +39,10 @@ class AuthServerTests(unittest.TestCase):
             with urllib.request.urlopen(req, timeout=5) as resp:
                 return resp.status, json.loads(resp.read().decode("utf-8")), resp.headers.get("Set-Cookie")
         except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read().decode("utf-8")), e.headers.get("Set-Cookie")
+            try:
+                return e.code, json.loads(e.read().decode("utf-8")), e.headers.get("Set-Cookie")
+            finally:
+                e.close()
 
     def test_full_otp_login_watchlist_and_merge_flow(self):
         st, d, _ = self._req("GET", "/api/user/health")

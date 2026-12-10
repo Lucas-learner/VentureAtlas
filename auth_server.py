@@ -4,6 +4,7 @@
 Runs behind Nginx at /api/user/* on 127.0.0.1:8531 using Python 3 stdlib + SQLite + Resend HTTP API.
 """
 import argparse
+import contextlib
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -132,10 +133,15 @@ class AuthStore:
         with self._connect() as db:
             ensure_auth_schema(db)
 
+    @contextlib.contextmanager
     def _connect(self):
         conn = sqlite3.connect(self.db_path, timeout=10)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _check_ip_rate(self, client_ip):
         now = int(time.time())
