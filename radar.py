@@ -2932,10 +2932,10 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .auth-avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .auth-user-email { font-size: 12px; color: var(--ink-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .theme-chip { display: inline-flex; align-items: center; gap: 5px; }
-.src-list-wrap { display: grid; gap: 20px; max-width: 720px; }
-.src-cat-head { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.src-list-wrap { display: grid; gap: 24px; max-width: 720px; }
+.src-cat-head { font-size: 15px; font-weight: 650; color: var(--ink); letter-spacing: -0.01em; padding-bottom: 8px; border-bottom: 1px solid var(--line-strong); }
 .src-cat-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.src-cat-item { padding: 8px 2px; font-size: 13.5px; color: var(--ink-body); border-bottom: 1px solid var(--line); }
+.src-cat-item { padding: 8px 2px; font-size: 13.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .src-cat-item:last-child { border-bottom: 0; }
 .nav-quiet { display: flex; align-items: center; justify-content: space-between; border: 0; background: transparent; padding: 6px 10px; font-size: 12.5px; color: var(--muted); border-radius: 7px; text-align: left; }
 .nav-quiet:hover { color: var(--ink); background: var(--nav-hover); }
