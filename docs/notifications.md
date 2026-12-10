@@ -1,5 +1,7 @@
 # 通用多项目飞书推送配置与用法（`notify`）
 
+> 总览版使用说明（含全项目清单：`VentureAtlas` / `VoiceLoop` / `AI日报` 等）见 [projects/飞书推送服务使用说明.md](file:///Users/macmini/projects/飞书推送服务使用说明.md)。
+
 为了避免在每个本地项目里重复写推送代码，本机抽了一层零外部依赖的统一 CLI：
 
 - 可执行脚本：`~/.local/bin/notify`（Python 3 标准库实现）

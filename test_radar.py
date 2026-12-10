@@ -279,6 +279,8 @@ class RadarTests(unittest.TestCase):
             self.assertEqual(res["projects"], 1)
             public_html = html_out.read_text(encoding="utf-8")
             self.assertNotIn("<select", public_html)
+            for forbidden in ("nav-unread", "btn-unread-only", "clear-local-read"):
+                self.assertNotIn(forbidden, public_html)
             self.assertIn('"mode": "public"', public_html)
             for required in (
                 "简报", "日报", "周报", "月报", "复制 Markdown", "drawer-memo",
@@ -306,10 +308,19 @@ class RadarTests(unittest.TestCase):
 
             with self.db:
                 self.db.execute("INSERT INTO memos VALUES(?,?,?)", (pid, "# 内部备忘录\n约聊重点", "2026-12-10T00:00:00Z"))
+                self.db.execute("INSERT INTO runs VALUES(?,?,?,?,?,?)", ("2026-12-10T00:00:00Z", "TechCrunch AI", "失败", 0, 0, "private error"))
+                self.db.execute("INSERT INTO llm_runs VALUES(?,?,?,?,?,?,?,?,?)", ("2026-12-10T00:00:00Z", "enrich", "deepseek-flash", 1, 100, 50, 500, "成功", ""))
             public_with_memo = radar.build_export_payload(self.db, mode="public")
             self.assertIsNone(public_with_memo["projects"][0]["memo"])
+            self.assertEqual(public_with_memo["llm_summary"], [])
+            for src_entry in public_with_memo["sources"]:
+                self.assertEqual(set(src_entry.keys()), {"source", "kind", "group", "enriched_projects"})
             local_with_memo = radar.build_export_payload(self.db, mode="local")
             self.assertIn("内部备忘录", local_with_memo["projects"][0]["memo"]["markdown"])
+            self.assertTrue(local_with_memo["llm_summary"])
+            tc_local = next(s for s in local_with_memo["sources"] if s["source"] == "TechCrunch AI")
+            self.assertEqual(tc_local["last_status"], "失败")
+            self.assertEqual(tc_local["last_error"], "private error")
 
             local_html = radar.render_html(local_with_memo)
             self.assertIn('"mode": "local"', local_html)

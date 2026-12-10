@@ -2166,37 +2166,44 @@ def build_export_payload(db, mode="public"):
 
     source_funnel = []
     for name, kind, group, _ in get_all_sources():
-        triage_counts = dict(
-            db.execute("SELECT triage_status, COUNT(*) FROM raw_items WHERE source=? GROUP BY triage_status", (name,)).fetchall()
-        )
-        date_span = db.execute("SELECT MIN(published), MAX(published) FROM raw_items WHERE source=?", (name,)).fetchone()
         enriched_cnt = db.execute("SELECT COUNT(DISTINCT project_id) FROM signals WHERE source=?", (name,)).fetchone()[0]
-        run_info = latest_runs.get(name, {"time": "", "status": "未运行", "found": 0, "added": 0, "message": ""})
-        source_funnel.append({
-            "source": name, "kind": kind, "group": group,
-            "last_status": run_info["status"], "last_time": run_info["time"],
-            "last_found": run_info["found"], "last_error": run_info["message"],
-            "min_date": (date_span[0] or "") if date_span else "",
-            "max_date": (date_span[1] or "") if date_span else "",
-            "total_raw": sum(triage_counts.values()),
-            "pending": triage_counts.get("pending", 0),
-            "kept": triage_counts.get("keep", 0),
-            "dropped": triage_counts.get("drop", 0),
-            "drop_after_read": triage_counts.get("drop_after_read", 0),
-            "enriched_projects": enriched_cnt,
-        })
+        if mode == "public":
+            source_funnel.append({
+                "source": name, "kind": kind, "group": group,
+                "enriched_projects": enriched_cnt,
+            })
+        else:
+            triage_counts = dict(
+                db.execute("SELECT triage_status, COUNT(*) FROM raw_items WHERE source=? GROUP BY triage_status", (name,)).fetchall()
+            )
+            date_span = db.execute("SELECT MIN(published), MAX(published) FROM raw_items WHERE source=?", (name,)).fetchone()
+            run_info = latest_runs.get(name, {"time": "", "status": "未运行", "found": 0, "added": 0, "message": ""})
+            source_funnel.append({
+                "source": name, "kind": kind, "group": group,
+                "last_status": run_info["status"], "last_time": run_info["time"],
+                "last_found": run_info["found"], "last_error": run_info["message"],
+                "min_date": (date_span[0] or "") if date_span else "",
+                "max_date": (date_span[1] or "") if date_span else "",
+                "total_raw": sum(triage_counts.values()),
+                "pending": triage_counts.get("pending", 0),
+                "kept": triage_counts.get("keep", 0),
+                "dropped": triage_counts.get("drop", 0),
+                "drop_after_read": triage_counts.get("drop_after_read", 0),
+                "enriched_projects": enriched_cnt,
+            })
 
     llm_summary = []
-    for stage, model, calls, items_cnt, in_tok, out_tok, dur_ms in db.execute(
-        """SELECT stage, model, COUNT(*), COALESCE(SUM(items_count),0),
-                  COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0), COALESCE(SUM(duration_ms),0)
-           FROM llm_runs
-           GROUP BY stage, model"""
-    ).fetchall():
-        llm_summary.append({
-            "stage": stage, "model": model, "calls": calls, "items": items_cnt,
-            "input_tokens": in_tok, "output_tokens": out_tok, "duration_ms": dur_ms,
-        })
+    if mode == "local":
+        for stage, model, calls, items_cnt, in_tok, out_tok, dur_ms in db.execute(
+            """SELECT stage, model, COUNT(*), COALESCE(SUM(items_count),0),
+                      COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0), COALESCE(SUM(duration_ms),0)
+               FROM llm_runs
+               GROUP BY stage, model"""
+        ).fetchall():
+            llm_summary.append({
+                "stage": stage, "model": model, "calls": calls, "items": items_cnt,
+                "input_tokens": in_tok, "output_tokens": out_tok, "duration_ms": dur_ms,
+            })
 
     return {
         "mode": mode,
@@ -2309,7 +2316,6 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 }
 .nav-item:hover { color: var(--ink); background: var(--nav-hover); }
 .nav-item.active { color: var(--ink); background: var(--nav-active); font-weight: 600; }
-.unread-pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
 .sidebar-foot { margin-top: auto; display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 .nav-quiet { display: flex; align-items: center; justify-content: space-between; border: 0; background: transparent; padding: 6px 10px; font-size: 12.5px; color: var(--muted); border-radius: 7px; text-align: left; }
 .nav-quiet:hover { color: var(--ink); background: var(--nav-hover); }
@@ -2346,7 +2352,6 @@ article.card {
   padding: 15px 20px; box-shadow: var(--shadow); cursor: pointer; transition: border-color .15s, opacity .15s;
 }
 article.card:hover { border-color: var(--line-strong); }
-article.card.is-read { opacity: 0.78; }
 article.card.compact { padding: 11px 16px; }
 article.card.compact .lead { display: none; }
 .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
@@ -2478,12 +2483,12 @@ tr:last-child td { border-bottom: 0; }
     </div>
     <nav class="nav" aria-label="主视图">
       <button class="nav-item active" data-view="digest"><span>简报</span></button>
-      <button class="nav-item" data-view="radar"><span>项目库</span><span id="nav-unread" class="unread-pill" hidden></span></button>
+      <button class="nav-item" data-view="radar"><span>项目库</span></button>
       <button class="nav-item" data-view="funding"><span>资金流向</span></button>
       <button class="nav-item" data-view="watched"><span>我的关注</span></button>
     </nav>
     <div class="sidebar-foot">
-      <button class="nav-quiet" data-view="sources"><span>信源状态</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span></button>
+      <button class="nav-quiet" data-view="sources"><span id="nav-sources-label">信源清单</span><span id="src-err-dot" class="err-dot" hidden title="存在采集失败信源"></span></button>
       <button class="nav-quiet" data-view="settings"><span>设置</span></button>
       <button id="open-add" class="nav-quiet" hidden>+ 收录链接</button>
       <div id="gen-time" class="meta" style="padding:2px 10px"></div>
@@ -2567,9 +2572,7 @@ tr:last-child td { border-bottom: 0; }
           <span id="radar-count" class="meta"></span>
           <button id="active-tag-pill" class="active-tag" hidden></button>
         </div>
-        <div class="sub-right">
-          <button id="btn-unread-only" class="btn-xs" aria-pressed="false">只看未读</button>
-        </div>
+        <div class="sub-right"></div>
       </div>
       <div id="radar-feed"></div>
       <p id="radar-empty" class="empty" hidden>当前条件下暂无匹配公司，可尝试调整时间范围或清空多选条件。</p>
@@ -2620,9 +2623,10 @@ tr:last-child td { border-bottom: 0; }
     </section>
 
     <section id="view-sources" hidden>
-      <div class="page-head"><h1>信源状态</h1></div>
-      <div class="grid" id="llm-stats"></div>
-      <div class="table-wrap">
+      <div class="page-head"><h1 id="sources-title">收录信源</h1></div>
+      <div id="sources-public-grid" class="grid" hidden></div>
+      <div class="grid" id="llm-stats" hidden></div>
+      <div id="sources-local-table" class="table-wrap" hidden>
         <table>
           <thead><tr><th>信源</th><th>类型</th><th>状态</th><th>时间跨度</th><th>累计采集</th><th>粗筛保留</th><th>粗筛淘汰</th><th>入库公司</th><th>备注 / 错误</th></tr></thead>
           <tbody id="source-rows"></tbody>
@@ -2678,12 +2682,11 @@ tr:last-child td { border-bottom: 0; }
             <button id="set-hide-noise" class="chip" aria-pressed="true">已开启</button>
           </div>
         </div>
-        <div class="setting-card">
+        <div id="setting-tools-card" class="setting-card" hidden>
           <div class="setting-row">
-            <div><div class="setting-title">数据与记录工具</div><div class="setting-desc">导出标注备份或清空当前浏览器的本地已读状态</div></div>
+            <div><div class="setting-title">数据与记录工具</div><div class="setting-desc">导出本地关注、跟进与备注的 JSON 备份</div></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button id="export-fb" class="btn-xs" hidden>导出反馈 JSON</button>
-              <button id="clear-local-read" class="btn-xs" hidden>清除本地已读</button>
             </div>
           </div>
         </div>
@@ -2825,14 +2828,14 @@ for (const p of DATA.projects) {
 
 if (IS_LOCAL) {
   document.getElementById('open-add').hidden = false;
+  document.getElementById('setting-tools-card').hidden = false;
   document.getElementById('export-fb').hidden = false;
   document.getElementById('setting-noise-card').hidden = false;
-} else {
-  document.getElementById('clear-local-read').hidden = false;
+  document.getElementById('nav-sources-label').textContent = '信源状态';
 }
 
 function getFb(pid) {
-  const base = { watched: false, is_read: false, relevance: '', card_issue: false, note: '' };
+  const base = { watched: false, relevance: '', card_issue: false, note: '' };
   return { ...base, ...(IS_LOCAL ? serverFb[pid] : localStore[pid]) };
 }
 
@@ -2855,7 +2858,7 @@ async function saveFb(pid, patch) {
 }
 
 document.getElementById('gen-time').textContent = '更新 · ' + DATA.generated_at.slice(0, 16).replace('T', ' ');
-if ((DATA.sources || []).some(s => s.last_status === '失败')) {
+if (IS_LOCAL && (DATA.sources || []).some(s => s.last_status === '失败')) {
   document.getElementById('src-err-dot').hidden = false;
 }
 
@@ -2893,7 +2896,7 @@ const state = {
   focusFlags: new Set(),
   sectors: new Set(),
   days: String(prefs.defaultDays), from: '', to: '',
-  sourceTag: '', unreadOnly: false,
+  sourceTag: '',
   fdays: String(prefs.defaultDays), ffrom: '', fto: '', fdom: '', fmkt: '',
   openPid: '', ptype: 'week', pkey: '',
 };
@@ -2986,12 +2989,6 @@ for (const b of document.querySelectorAll('#radar-row2 [data-fflag]')) {
   };
 }
 
-document.getElementById('btn-unread-only').onclick = () => {
-  state.unreadOnly = !state.unreadOnly;
-  document.getElementById('btn-unread-only').setAttribute('aria-pressed', String(state.unreadOnly));
-  renderRadar();
-};
-
 function setSourceFilter(value) {
   state.sourceTag = value;
   const pill = document.getElementById('active-tag-pill');
@@ -3065,13 +3062,6 @@ for (const b of document.querySelectorAll('[data-set-ent]')) {
   };
 }
 document.getElementById('set-hide-noise').onclick = () => savePrefs({ hideNoise: !prefs.hideNoise });
-document.getElementById('clear-local-read').onclick = () => {
-  for (const k of Object.keys(localStore)) {
-    if (localStore[k]) localStore[k].is_read = false;
-  }
-  try { localStorage.setItem(FB_KEY, JSON.stringify(localStore)); } catch {}
-  renderAll();
-};
 
 function matchesDateFilter(dateStr, modeStr, fromStr, toStr) {
   const dt = (dateStr || '').slice(0, 10);
@@ -3109,7 +3099,7 @@ function buildCardElement(p) {
   const fb = getFb(p.id);
   const el = document.createElement('article');
   const isCompact = prefs.density === 'compact';
-  el.className = 'card' + (fb.is_read ? ' is-read' : '') + (isCompact ? ' compact' : '');
+  el.className = 'card' + (isCompact ? ' compact' : '');
   const domPill = p.domain === 'AI 硬件' ? 'pill-hw' : 'pill-app';
   const featHtml = p.is_featured && p.featured_reasons && p.featured_reasons.length
     ? `<span class="pill pill-feat">重点 · ${esc(p.featured_reasons[0])}</span>` : '';
@@ -3181,14 +3171,11 @@ function matchesSearch(p, q) {
 }
 
 function renderRadar() {
-  let unreadTotal = 0;
   const hideNoise = IS_LOCAL && prefs.hideNoise;
   const matched = [];
   for (const p of DATA.projects) {
     const fb = getFb(p.id);
-    if (!fb.is_read && !(hideNoise && fb.relevance === 'noise')) unreadTotal++;
     if (hideNoise && fb.relevance === 'noise') continue;
-    if (state.unreadOnly && fb.is_read) continue;
     if (!matchesDateFilter(p.updated_at || p.first_seen, state.days, state.from, state.to)) continue;
     if (state.domain && p.domain !== state.domain) continue;
     if (state.entities.size && !state.entities.has(p.entity_type)) continue;
@@ -3199,10 +3186,6 @@ function renderRadar() {
     if (!matchesSearch(p, state.query)) continue;
     matched.push(p);
   }
-
-  const unreadPill = document.getElementById('nav-unread');
-  unreadPill.textContent = unreadTotal > 0 ? unreadTotal + ' 未读' : '';
-  unreadPill.hidden = unreadTotal === 0;
 
   const byDay = new Map();
   for (const p of matched) {
@@ -3234,8 +3217,6 @@ function openDrawer(pid) {
   const p = DATA.projects.find(x => x.id === pid);
   if (!p) return;
   state.openPid = pid;
-  const fb = getFb(pid);
-  if (!fb.is_read) saveFb(pid, { is_read: true });
 
   const domPill = p.domain === 'AI 硬件' ? 'pill-hw' : 'pill-app';
   document.getElementById('drawer-pills').innerHTML = `
@@ -3427,7 +3408,45 @@ function renderWatched() {
 
 // Sources view
 function renderSources() {
-  document.getElementById('llm-stats').innerHTML = (DATA.llm_summary || []).map(r => `
+  const titleEl = document.getElementById('sources-title');
+  const pubGrid = document.getElementById('sources-public-grid');
+  const llmEl = document.getElementById('llm-stats');
+  const localTable = document.getElementById('sources-local-table');
+
+  if (!IS_LOCAL) {
+    titleEl.textContent = '收录信源';
+    llmEl.hidden = true;
+    localTable.hidden = true;
+    pubGrid.hidden = false;
+    const groupMeta = [
+      { key: 'global_news', label: '海外创投媒体' },
+      { key: 'launch', label: '产品与发布社区', extraKeys: ['hardware'] },
+      { key: 'cn_news', label: '中文一级市场与科技媒体', extraKeys: ['cn_vc'] },
+      { key: 'cn_wechat', label: '微信公众号（精选）' },
+    ];
+    const allSrc = DATA.sources || [];
+    const cardsHtml = [];
+    for (const gm of groupMeta) {
+      const keys = new Set([gm.key, ...(gm.extraKeys || [])]);
+      const items = allSrc.filter(s => keys.has(s.group));
+      if (!items.length) continue;
+      const rows = items.map(s => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:13px;color:var(--ink-body)">
+          <span>${esc(s.source)}</span>
+          ${s.enriched_projects ? `<span class="meta">已收录 ${s.enriched_projects} 家</span>` : ''}
+        </div>
+      `).join('');
+      cardsHtml.push(`<div class="panel"><h3>${esc(gm.label)}</h3>${rows}</div>`);
+    }
+    pubGrid.innerHTML = cardsHtml.join('') || '<div class="panel"><h3>收录信源</h3><div class="meta">暂无公开信源</div></div>';
+    return;
+  }
+
+  titleEl.textContent = '信源状态';
+  pubGrid.hidden = true;
+  llmEl.hidden = false;
+  localTable.hidden = false;
+  llmEl.innerHTML = (DATA.llm_summary || []).map(r => `
     <div class="panel">
       <h3>LLM · ${esc(r.stage)} (${esc(r.model)})</h3>
       <div class="meta">调用 ${r.calls} 次 · 处理 ${r.items} 条</div>
@@ -3804,7 +3823,7 @@ document.getElementById('add-submit').onclick = async () => {
   }
 };
 document.getElementById('export-fb').onclick = () => {
-  const rows = DATA.projects.map(p => ({ project_id: p.id, ...getFb(p.id) })).filter(r => r.watched || r.is_read || r.relevance || r.card_issue || r.note);
+  const rows = DATA.projects.map(p => ({ project_id: p.id, ...getFb(p.id) })).filter(r => r.watched || r.relevance || r.card_issue || r.note);
   const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
