@@ -55,10 +55,10 @@ while true; do
   python3 -u radar.py screen --limit 120 --batch-size 12 --workers "$WORKERS" 2>&1 | tee -a "$LOG_FILE" || true
   after="$(count_pending)"
   if [[ "$after" -ge "$before" ]]; then
-    log "粗筛无净进展（大概率 Codex 5h 额度已达上限，剩余 pending=$after），安全停止等待重置后使用 SKIP_COLLECT=1 续跑。"
+    log "粗筛无净进展（大概率 Codex 5h 额度已达上限，剩余 pending=${after}），安全停止等待重置后使用 SKIP_COLLECT=1 续跑。"
     if command -v notify >/dev/null 2>&1; then
       notify --level warn --source VentureAtlas --title "投迹 · 中文补跑暂停（Codex 额度触限）" \
-        --body "当前剩余 pending=$after，可使用重置卡或等待 5h 刷新后运行 SKIP_COLLECT=1 bash scripts/backfill_cn_2026.sh 断点续跑。" --allow-unconfigured || true
+        --body "当前剩余 pending=${after}，可使用重置卡或等待 5h 刷新后运行 SKIP_COLLECT=1 bash scripts/backfill_cn_2026.sh 断点续跑。" --allow-unconfigured || true
     fi
     exit 0
   fi
@@ -75,12 +75,12 @@ while true; do
   python3 -u radar.py enrich --limit 45 --workers "$WORKERS" 2>&1 | tee -a "$LOG_FILE" || true
   after="$(count_unenriched)"
   if [[ "$after" -ge "$before" ]]; then
-    log "精读无净进展（大概率 Codex 5h 额度已达上限，剩余 unenriched=$after），先导出已入库成果并安全停止。"
+    log "精读无净进展（大概率 Codex 5h 额度已达上限，剩余 unenriched=${after}），先导出已入库成果并安全停止。"
     bash "$ROOT/scripts/publish.sh" 2>&1 | tee -a "$LOG_FILE" || true
     if command -v notify >/dev/null 2>&1; then
       notify --level warn --source VentureAtlas --title "投迹 · 中文补跑阶段性发布（Codex 额度触限）" \
         --url "https://atlas.zhang.sarl/" \
-        --body "已先将本轮新入库项目发布上线；剩余待精读 $after 条，重置/刷新额度后运行 SKIP_COLLECT=1 bash scripts/backfill_cn_2026.sh 继续。" --allow-unconfigured || true
+        --body "已先将本轮新入库项目发布上线；剩余待精读 ${after} 条，重置/刷新额度后运行 SKIP_COLLECT=1 bash scripts/backfill_cn_2026.sh 继续。" --allow-unconfigured || true
     fi
     exit 0
   fi
