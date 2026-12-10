@@ -3149,7 +3149,15 @@ tr:last-child td { border-bottom: 0; }
 .setting-title { font-size: 14px; font-weight: 550; }
 .setting-desc { font-size: 12.5px; color: var(--muted); }
 .setting-name-wrap { display: flex; align-items: center; gap: 6px; }
-.setting-name-wrap input { height: 30px; padding: 0 10px; font-size: 13px; width: 170px; max-width: 48vw; }
+.setting-name-wrap input { height: 29px; padding: 0 11px; font-size: 12.5px; width: 120px; max-width: 36vw; border-radius: 999px; }
+.auth-user-entry {
+  border: 0; background: transparent; color: var(--ink-body); font-size: 13px; font-weight: 500;
+  padding: 5px 8px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  min-width: 0; overflow: hidden;
+}
+.auth-user-entry:hover { color: var(--ink); background: var(--nav-hover); }
+.auth-user-entry svg { flex-shrink: 0; color: var(--muted); }
+.auth-user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 112px; }
 .empty { color: var(--muted); font-size: 14px; padding: 24px 0; }
 .public-foot { margin-top: auto; padding-top: 24px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .agent-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
@@ -3213,6 +3221,7 @@ tr:last-child td { border-bottom: 0; }
   .sidebar-dock {
     margin-top: 0; padding-top: 0; border-top: 0; width: auto; min-height: 0; gap: 4px;
   }
+  .auth-user-name { max-width: 84px; }
   .settings-entry-label { display: none; }
   .main { padding: 16px 14px calc(76px + env(safe-area-inset-bottom, 0px)); }
   .atlas-toast { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); right: 14px; left: 14px; justify-content: space-between; }
@@ -3260,6 +3269,10 @@ tr:last-child td { border-bottom: 0; }
         <button id="open-auth" class="auth-login-inline" hidden>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span>登录</span>
+        </button>
+        <button id="auth-user-entry" class="auth-user-entry" data-view="settings" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="auth-user-name" class="auth-user-name"></span>
         </button>
         <div class="sidebar-icons" style="margin-left:auto">
           <button id="open-add" class="icon-btn" hidden title="收录链接" aria-label="收录链接">
@@ -3502,15 +3515,15 @@ tr:last-child td { border-bottom: 0; }
               <span id="setting-account-email" class="setting-desc"></span>
             </div>
             <div id="setting-name-row" class="setting-row" hidden>
-              <div class="setting-title">显示名称</div>
+              <div class="setting-title">昵称</div>
               <div class="setting-name-wrap">
-                <input id="setting-name-input" type="text" maxlength="24" placeholder="输入名称">
-                <button id="setting-name-save" class="btn-xs">保存</button>
+                <input id="setting-name-input" type="text" maxlength="24" placeholder="输入昵称">
+                <button id="setting-name-save" class="chip">保存</button>
               </div>
             </div>
             <div id="setting-logout-row" class="setting-row" hidden>
               <div class="setting-title">退出当前账号</div>
-              <button id="setting-logout-btn" class="btn-xs">退出登录</button>
+              <button id="setting-logout-btn" class="chip">退出登录</button>
             </div>
           </div>
         </div>
@@ -3880,6 +3893,8 @@ function showToast(msg, withLoginBtn = false) {
 
 function syncAuthUI() {
   const openBtn = document.getElementById('open-auth');
+  const userEntry = document.getElementById('auth-user-entry');
+  const userNameEl = document.getElementById('auth-user-name');
   const banner = document.getElementById('watched-login-banner');
   const bText = document.getElementById('watched-login-text');
   const bBtn = document.getElementById('watched-login-btn');
@@ -3892,30 +3907,34 @@ function syncAuthUI() {
   const sLogoutRow = document.getElementById('setting-logout-row');
   if (IS_LOCAL || !authState.available) {
     if (openBtn) openBtn.hidden = true;
+    if (userEntry) userEntry.hidden = true;
     if (banner) banner.hidden = true;
     if (sGroup) sGroup.hidden = true;
     return;
   }
   if (sGroup) sGroup.hidden = false;
   if (authState.authenticated) {
+    const shortName = authState.display_name || (authState.email.split('@')[0] || authState.email);
     if (openBtn) openBtn.hidden = true;
+    if (userEntry) { userEntry.hidden = false; userEntry.title = authState.email; }
+    if (userNameEl) userNameEl.textContent = shortName;
     if (sOutRow) sOutRow.hidden = true;
     if (sEmailRow) sEmailRow.hidden = false;
     if (sEmailVal) sEmailVal.textContent = authState.email;
     if (sNameRow) sNameRow.hidden = false;
     if (sNameInput && document.activeElement !== sNameInput) {
       sNameInput.value = authState.display_name || '';
-      sNameInput.placeholder = (authState.email.split('@')[0] || '输入名称');
+      sNameInput.placeholder = (authState.email.split('@')[0] || '输入昵称');
     }
     if (sLogoutRow) sLogoutRow.hidden = false;
-    const shown = authState.display_name || authState.email;
     if (banner) {
       banner.hidden = false;
-      bText.textContent = `已登录 ${shown} · 关注清单云端同步`;
+      bText.textContent = `已登录 ${shortName} · 关注清单云端同步`;
       bBtn.hidden = true;
     }
   } else {
     if (openBtn) openBtn.hidden = false;
+    if (userEntry) userEntry.hidden = true;
     if (sOutRow) sOutRow.hidden = false;
     if (sEmailRow) sEmailRow.hidden = true;
     if (sNameRow) sNameRow.hidden = true;
@@ -4122,7 +4141,7 @@ if (settingNameSave) {
       if (!res.ok) throw new Error(d.error || '保存失败');
       authState.display_name = d.display_name || '';
       syncAuthUI();
-      showToast('已更新显示名称', false);
+      showToast('已更新昵称', false);
     } catch (err) {
       showToast(err.message || '保存失败', false);
     }
