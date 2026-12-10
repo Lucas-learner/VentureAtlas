@@ -8,18 +8,24 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-SERVER_HOST="136.69.187.27"
-SERVER_USER="goalcaltest"
-SSH_KEY="$HOME/.ssh/agent/google_compute_engine"
-PROXY_ADDR="127.0.0.1:7897"
-RESEND_FROM="${RESEND_FROM:-投迹 Venture Atlas <noreply@zhang.sarl>}"
+ENV_FILE="${CF_ENV_FILE:-$HOME/.config/cloudflare/zhang-sarl.env}"
+if [[ -f "$ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+fi
+SERVER_HOST="${SERVER_IP:-136.69.187.27}"
+SERVER_USER="${SSH_USER:-goalcaltest}"
+SSH_KEY="${SSH_KEY:-/Users/macmini/projects/GoalCal/var/cloud/google/ssh}"
+SSH_KNOWN_HOSTS="${SSH_KNOWN_HOSTS:-/Users/macmini/projects/GoalCal/var/cloud/google/known_hosts}"
+PROXY_ADDR="${SSH_PROXY:-127.0.0.1:7897}"
+RESEND_FROM="${RESEND_FROM:-投迹 Venture Atlas <noreply@atlas.zhang.sarl>}"
 
 if [[ -z "${RESEND_API_KEY:-}" ]]; then
   echo "ERROR: 请先设置环境变量 RESEND_API_KEY（例如 RESEND_API_KEY=re_xxx bash scripts/deploy_auth.sh）" >&2
   exit 1
 fi
 
-SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8)
+SSH_OPTS=(-i "$SSH_KEY" -o "UserKnownHostsFile=$SSH_KNOWN_HOSTS" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=8)
 if ! ssh "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" "true" 2>/dev/null; then
   SSH_OPTS+=(-o "ProxyCommand=nc -X 5 -x $PROXY_ADDR %h %p")
 fi

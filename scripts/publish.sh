@@ -17,12 +17,21 @@ python3 radar.py export --out pilot/radar.html --agent-dir var/dist --base-url h
 bash "$DEPLOY_SCRIPT" atlas "$ROOT/var/dist"
 
 # Preserve /api/user/ reverse-proxy in atlas.zhang.sarl if atlas-auth.service is installed on server
-SSH_KEY="$HOME/.ssh/agent/google_compute_engine"
-SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8)
-if ! ssh "${SSH_OPTS[@]}" goalcaltest@136.69.187.27 "true" 2>/dev/null; then
-  SSH_OPTS+=(-o "ProxyCommand=nc -X 5 -x 127.0.0.1:7897 %h %p")
+ENV_FILE="${CF_ENV_FILE:-$HOME/.config/cloudflare/zhang-sarl.env}"
+if [[ -f "$ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
 fi
-ssh "${SSH_OPTS[@]}" goalcaltest@136.69.187.27 'bash -s' <<'REMOTE'
+SSH_KEY="${SSH_KEY:-/Users/macmini/projects/GoalCal/var/cloud/google/ssh}"
+SSH_KNOWN_HOSTS="${SSH_KNOWN_HOSTS:-/Users/macmini/projects/GoalCal/var/cloud/google/known_hosts}"
+SERVER_IP="${SERVER_IP:-136.69.187.27}"
+SSH_USER="${SSH_USER:-goalcaltest}"
+SSH_PROXY="${SSH_PROXY:-127.0.0.1:7897}"
+SSH_OPTS=(-i "$SSH_KEY" -o "UserKnownHostsFile=$SSH_KNOWN_HOSTS" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=8)
+if ! ssh "${SSH_OPTS[@]}" "$SSH_USER@$SERVER_IP" "true" 2>/dev/null; then
+  SSH_OPTS+=(-o "ProxyCommand=nc -X 5 -x $SSH_PROXY %h %p")
+fi
+ssh "${SSH_OPTS[@]}" "$SSH_USER@$SERVER_IP" 'bash -s' <<'REMOTE'
 set -euo pipefail
 if systemctl is-active --quiet atlas-auth.service 2>/dev/null; then
   CONF="/etc/nginx/sites-available/atlas.zhang.sarl"
