@@ -3164,6 +3164,7 @@ tr:last-child td { border-bottom: 0; }
     height: 52px; padding: 0 14px;
     flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between;
     border-right: 0; border-bottom: 1px solid var(--line); gap: 8px;
+    background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none;
   }
   .brand { padding: 0; }
   .nav {
