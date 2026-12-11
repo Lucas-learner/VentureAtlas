@@ -3776,6 +3776,13 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
       <h3>重要历史动态</h3>
       <ol id="drawer-timeline" class="timeline"></ol>
     </div>
+    <div id="drawer-note-sec" class="drawer-section" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <h3 style="margin:0">我的笔记</h3>
+        <span id="drawer-pub-note-status" class="meta"></span>
+      </div>
+      <textarea id="drawer-pub-note" rows="3" placeholder="记录判断、竞品对比或跟进要点（失焦自动保存）…" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface-soft);color:var(--ink);font:inherit;font-size:13px;line-height:1.55;resize:vertical;outline:none"></textarea>
+    </div>
     <div id="drawer-memo-sec" class="drawer-section">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
         <h3 style="margin:0">初筛备忘录</h3>
@@ -4750,6 +4757,12 @@ function openDrawer(pid) {
 }
 
 function renderDrawerMemo(p) {
+  const memoSec = document.getElementById('drawer-memo-sec');
+  if (!IS_LOCAL) {
+    if (memoSec) memoSec.hidden = !(p.memo && p.memo.markdown);
+  } else if (memoSec) {
+    memoSec.hidden = false;
+  }
   const genBtn = document.getElementById('drawer-memo-gen');
   const copyBtn = document.getElementById('drawer-memo-copy');
   const statusEl = document.getElementById('drawer-memo-status');
@@ -4806,6 +4819,31 @@ function syncDrawerControls(pid) {
   const wSvg = wBtn.querySelector('svg');
   if (wSvg) wSvg.setAttribute('fill', fb.watched ? 'currentColor' : 'none');
   wBtn.onclick = () => saveFb(pid, { watched: !getFb(pid).watched });
+
+  const pubNoteSec = document.getElementById('drawer-note-sec');
+  const pubNoteEl = document.getElementById('drawer-pub-note');
+  const pubNoteSt = document.getElementById('drawer-pub-note-status');
+  if (pubNoteSec && pubNoteEl) {
+    pubNoteSec.hidden = IS_LOCAL;
+    if (!IS_LOCAL) {
+      if (document.activeElement !== pubNoteEl) pubNoteEl.value = fb.note || '';
+      if (pubNoteSt) {
+        pubNoteSt.textContent = authState.authenticated ? '云端同步' : '暂存本机';
+      }
+      const commitPubNote = async () => {
+        const val = pubNoteEl.value.trim();
+        const curFb = getFb(pid);
+        if (val === (curFb.note || '')) return;
+        const patch = val ? { watched: true, note: val } : { note: '' };
+        await saveFb(pid, patch);
+        if (pubNoteSt) {
+          pubNoteSt.textContent = authState.authenticated ? '已云端保存' : '已暂存本机';
+        }
+      };
+      pubNoteEl.onblur = commitPubNote;
+      pubNoteEl.onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); pubNoteEl.blur(); } };
+    }
+  }
 
   const fbBox = document.getElementById('drawer-fb-box');
   fbBox.hidden = !IS_LOCAL;
