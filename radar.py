@@ -2923,7 +2923,7 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
   backdrop-filter: blur(22px) saturate(120%);
 }
 .brand { padding: 0 8px; display: flex; align-items: center; gap: 9px; border: 0; background: transparent; cursor: pointer; text-align: left; }
-.brand-mark { width: 24px; height: 24px; border-radius: 6px; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.brand-mark { width: 26px; height: 26px; border-radius: 7px; background: #101115; border: 1px solid rgba(255,255,255,0.09); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
 .brand-title { font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
 .nav { margin-top: 24px; display: grid; gap: 4px; }
 .nav-item {
@@ -3256,10 +3256,16 @@ tr:last-child td { border-bottom: 0; }
   <aside class="sidebar">
     <button class="brand" data-view="digest" aria-label="投迹首页">
       <span class="brand-mark" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.6"/>
-          <path d="M7.5 16.5L16.5 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="16.5" cy="7.5" r="2.4" fill="currentColor"/>
+        <svg width="26" height="26" viewBox="0 0 512 512" fill="none">
+          <defs>
+            <linearGradient id="bm-silver" x1="14%" y1="86%" x2="78%" y2="24%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+              <stop offset="35%" stop-color="#CBD5E1" stop-opacity="0.28"/>
+              <stop offset="76%" stop-color="#F1F5F9" stop-opacity="0.88"/>
+              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1.0"/>
+            </linearGradient>
+          </defs>
+          <path d="M 362 98 C 363 139, 372 150, 414 152 C 374 154, 365 164, 360 190 C 336 306, 236 382, 88 400 C 226 376, 320 300, 350 184 C 350 163, 342 154, 310 152 C 352 150, 361 139, 362 98 Z" fill="url(#bm-silver)"/>
         </svg>
       </span>
       <span class="brand-title">投迹</span>

@@ -1,6 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="118" fill="#111111"/>
-  <circle cx="256" cy="256" r="138" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="26"/>
-  <path d="M172 340L340 172" stroke="#ffffff" stroke-width="34" stroke-linecap="round"/>
-  <circle cx="340" cy="172" r="42" fill="#ffffff"/>
+  <defs>
+    <linearGradient id="bg2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#17181C"/>
+      <stop offset="100%" stop-color="#0C0D10"/>
+    </linearGradient>
+    <linearGradient id="silver2" x1="14%" y1="86%" x2="78%" y2="24%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+      <stop offset="35%" stop-color="#CBD5E1" stop-opacity="0.24"/>
+      <stop offset="76%" stop-color="#F1F5F9" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1.0"/>
+    </linearGradient>
+    <radialGradient id="halo2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg2)"/>
+  <rect x="4" y="4" width="504" height="504" rx="112" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="2.5"/>
+  <circle cx="362" cy="152" r="72" fill="url(#halo2)"/>
+  <!-- Ultra-slender sweeping trajectory seamlessly forming a crisp elongated star -->
+  <path d="M 362 98
+           C 363 139, 372 150, 414 152
+           C 374 154, 365 164, 360 190
+           C 336 306, 236 382, 88 400
+           C 226 376, 320 300, 350 184
+           C 350 163, 342 154, 310 152
+           C 352 150, 361 139, 362 98 Z" fill="url(#silver2)"/>
 </svg>
