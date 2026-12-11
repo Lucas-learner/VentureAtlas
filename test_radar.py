@@ -627,7 +627,18 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(radar.normalize_investor_name("a16z"), "a16z (Andreessen Horowitz)")
         self.assertEqual(radar.normalize_investor_name("Andreessen Horowitz"), "a16z (Andreessen Horowitz)")
         self.assertEqual(radar.normalize_investor_name("Sequoia"), "Sequoia Capital")
+        self.assertEqual(radar.normalize_investor_name("红杉资本"), "Sequoia Capital")
         self.assertEqual(radar.normalize_investor_name("HSG"), "红杉中国")
+        self.assertEqual(radar.normalize_investor_name("HSG（原红杉中国）"), "红杉中国")
+        self.assertEqual(radar.normalize_investor_name("Lightspeed Venture Partners（领投）"), "Lightspeed")
+        self.assertEqual(radar.normalize_investor_name("软银（领投）"), "SoftBank")
+        self.assertEqual(radar.normalize_investor_name("NVentures（英伟达）"), "NVIDIA")
+        self.assertEqual(radar.normalize_investor_name("BV 百度风投"), "BV百度风投")
+        self.assertEqual(radar.normalize_investor_name("Boyu Capital"), "博裕资本")
+        self.assertEqual(radar.normalize_investor_name("高榕资本"), "高榕创投")
+        self.assertEqual(radar.normalize_investor_name("老股东跟投"), "")
+        self.assertEqual(radar.normalize_investor_name("某知名上市企业"), "")
+        self.assertEqual(radar.normalize_investor_name("未披露（原文称由多家机构领投）"), "")
 
         # Non-funding YC Launches product post should be filtered out
         yc_launch_card = {

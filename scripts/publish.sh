@@ -14,9 +14,6 @@ rm -rf var/dist
 mkdir -p var/dist
 python3 radar.py export --out pilot/radar.html --agent-dir var/dist --base-url https://atlas.zhang.sarl
 
-bash "$DEPLOY_SCRIPT" atlas "$ROOT/var/dist"
-
-# Preserve /api/user/ reverse-proxy in atlas.zhang.sarl if atlas-auth.service is installed on server
 ENV_FILE="${CF_ENV_FILE:-$HOME/.config/cloudflare/zhang-sarl.env}"
 if [[ -f "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090
@@ -31,6 +28,15 @@ SSH_OPTS=(-i "$SSH_KEY" -o "UserKnownHostsFile=$SSH_KNOWN_HOSTS" -o StrictHostKe
 if ! ssh "${SSH_OPTS[@]}" "$SSH_USER@$SERVER_IP" "true" 2>/dev/null; then
   SSH_OPTS+=(-o "ProxyCommand=nc -X 5 -x $SSH_PROXY %h %p")
 fi
+
+# Fast atomic-style upload without touching existing Nginx config (prevents /api/user/ proxy blink)
+if ssh "${SSH_OPTS[@]}" "$SSH_USER@$SERVER_IP" "test -f /etc/nginx/sites-available/atlas.zhang.sarl && test -d /var/www/atlas"; then
+  COPYFILE_DISABLE=1 tar -czf - -C "$ROOT/var/dist" . | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SERVER_IP" 'sudo tar -xzf - -C /var/www/atlas && sudo chown -R www-data:www-data /var/www/atlas'
+else
+  bash "$DEPLOY_SCRIPT" atlas "$ROOT/var/dist"
+fi
+
+# Ensure /api/user/ reverse-proxy is always present when atlas-auth.service is active
 ssh "${SSH_OPTS[@]}" "$SSH_USER@$SERVER_IP" 'bash -s' <<'REMOTE'
 set -euo pipefail
 if systemctl is-active --quiet atlas-auth.service 2>/dev/null; then
