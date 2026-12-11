@@ -2845,6 +2845,9 @@ HTML_TEMPLATE = """<!doctype html>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
+<script>
+(function(){try{var s=JSON.parse(localStorage.getItem('venture-atlas.prefs.v1')||'{}');var t=s.theme||'system';var d=(t==='dark')||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();
+</script>
 <style>
 :root {
   color-scheme: light;
