@@ -13,6 +13,8 @@ sources.local.json
 services/wewe-rss/data/
 services/wewe-rss/.env
 services/wechrss/data/
+services/wechrss/app/
+services/wechrss/.venv/
 /tmp/
 
 
