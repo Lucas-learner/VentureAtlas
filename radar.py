@@ -1819,33 +1819,43 @@ def enrich(db, limit=28, workers=3):
                 print(dump_json({"error": str(exc)[:200]}))
                 continue
 
-            if card.get("skip_after_reading"):
-                dropped += 1
-                triage = item["triage"]
-                triage["drop_after_read_reason"] = card.get("skip_reason", "")
-                with db:
-                    db.execute(
-                        "UPDATE raw_items SET triage_status='drop_after_read', triage_json=? WHERE url=?",
-                        (dump_json(triage), item["url"]),
-                    )
-                print(dump_json({"url": item["url"], "action": "drop_after_read"}))
+            if isinstance(card, list) and card and isinstance(card[0], dict):
+                card = card[0]
+            if not isinstance(card, dict):
+                print(dump_json({"url": item["url"], "error": f"模型返回非对象结构: {type(card).__name__}"}))
                 continue
 
-            evidence_url = item["extra"].get("story_url") or item["url"]
-            pid, was_merged = upsert_enriched_project(db, item["url"], item["source"], evidence_url, card)
-            if was_merged:
-                merged += 1
-            else:
-                created += 1
-            print(dump_json({
-                "project_id": pid,
-                "name": card.get("project_name"),
-                "domain": card.get("domain"),
-                "entity_type": card.get("entity_type"),
-                "sub_sector": card.get("sub_sector"),
-                "fetched_fulltext": fetched_any,
-                "action": "merged" if was_merged else "created",
-            }))
+            try:
+                if card.get("skip_after_reading"):
+                    dropped += 1
+                    triage = item["triage"]
+                    triage["drop_after_read_reason"] = card.get("skip_reason", "")
+                    with db:
+                        db.execute(
+                            "UPDATE raw_items SET triage_status='drop_after_read', triage_json=? WHERE url=?",
+                            (dump_json(triage), item["url"]),
+                        )
+                    print(dump_json({"url": item["url"], "action": "drop_after_read"}))
+                    continue
+
+                evidence_url = item["extra"].get("story_url") or item["url"]
+                pid, was_merged = upsert_enriched_project(db, item["url"], item["source"], evidence_url, card)
+                if was_merged:
+                    merged += 1
+                else:
+                    created += 1
+                print(dump_json({
+                    "project_id": pid,
+                    "name": card.get("project_name"),
+                    "domain": card.get("domain"),
+                    "entity_type": card.get("entity_type"),
+                    "sub_sector": card.get("sub_sector"),
+                    "fetched_fulltext": fetched_any,
+                    "action": "merged" if was_merged else "created",
+                }))
+            except Exception as exc:
+                print(dump_json({"url": item["url"], "error": f"入库失败: {str(exc)[:200]}"}))
+                continue
     return {"processed": created + merged + dropped, "created": created, "merged": merged, "dropped": dropped}
 
 
