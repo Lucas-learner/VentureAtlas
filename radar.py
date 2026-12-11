@@ -2772,10 +2772,20 @@ def build_export_payload(db, mode="public"):
     for name, kind, group, _ in get_all_sources():
         enriched_cnt = db.execute("SELECT COUNT(DISTINCT project_id) FROM signals WHERE source=?", (name,)).fetchone()[0]
         if mode == "public":
-            source_funnel.append({
-                "source": name, "kind": kind, "group": group,
-                "enriched_projects": enriched_cnt,
-            })
+            pub_alias = {
+                "投资界 AI": "投资界 Pedaily",
+                "投资界 硬科技": "投资界 Pedaily",
+                "极客公园 API": "极客公园 GeekPark",
+            }
+            pub_name = pub_alias.get(name, name)
+            existing_pub = next((x for x in source_funnel if x["source"] == pub_name), None)
+            if existing_pub:
+                existing_pub["enriched_projects"] += enriched_cnt
+            else:
+                source_funnel.append({
+                    "source": pub_name, "kind": kind, "group": group,
+                    "enriched_projects": enriched_cnt,
+                })
         else:
             triage_counts = dict(
                 db.execute("SELECT triage_status, COUNT(*) FROM raw_items WHERE source=? GROUP BY triage_status", (name,)).fetchall()
