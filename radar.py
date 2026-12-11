@@ -3083,6 +3083,15 @@ article.card.compact .lead { display: none; }
   box-shadow: var(--shadow-panel); padding: 26px 28px 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
 }
 .drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.drawer-head > div:first-child { min-width: 0; flex: 1; }
+.drawer-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.drawer-icon-btn {
+  width: 32px; height: 32px; padding: 0; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.drawer-icon-btn:hover { color: var(--ink); background: var(--surface-soft); }
+.drawer-icon-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .drawer-head h2 { margin: 4px 0 2px; font-size: 22px; font-weight: 660; letter-spacing: -0.02em; }
 .drawer-section h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
 .open-q { padding: 8px 12px; border-left: 2px solid var(--line-strong); font-size: 13px; color: var(--muted); background: var(--surface-soft); border-radius: 0 7px 7px 0; }
@@ -3734,10 +3743,16 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
         <h2 id="drawer-title"></h2>
         <div id="drawer-aliases" class="aliases"></div>
       </div>
-      <div style="display:flex;gap:6px;align-items:center">
-        <button id="drawer-copy-link" class="btn-xs">复制链接</button>
-        <button id="drawer-watch" class="btn-xs">关注</button>
-        <button id="drawer-close" class="btn-xs" aria-label="关闭档案">关闭</button>
+      <div class="drawer-actions">
+        <button id="drawer-copy-link" class="drawer-icon-btn" title="复制公司链接" aria-label="复制公司链接">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </button>
+        <button id="drawer-watch" class="drawer-icon-btn" title="关注" aria-label="关注" aria-pressed="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        </button>
+        <button id="drawer-close" class="drawer-icon-btn" title="关闭档案" aria-label="关闭档案">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
     </div>
     <div id="drawer-links" class="meta"></div>
@@ -4728,8 +4743,9 @@ function openDrawer(pid) {
   copyLinkBtn.onclick = () => {
     const shareUrl = location.origin + location.pathname + '#company=' + encodeURIComponent(p.id);
     if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(() => {});
-    copyLinkBtn.textContent = '已复制';
-    setTimeout(() => { copyLinkBtn.textContent = '复制链接'; }, 1500);
+    copyLinkBtn.setAttribute('aria-pressed', 'true');
+    showToast('已复制公司档案链接', false);
+    setTimeout(() => { copyLinkBtn.setAttribute('aria-pressed', 'false'); }, 1200);
   };
 }
 
@@ -4783,8 +4799,12 @@ function renderDrawerMemo(p) {
 function syncDrawerControls(pid) {
   const fb = getFb(pid);
   const wBtn = document.getElementById('drawer-watch');
-  wBtn.textContent = fb.watched ? '已关注' : '关注';
+  const wLabel = fb.watched ? '已关注' : '关注';
+  wBtn.title = wLabel;
+  wBtn.setAttribute('aria-label', wLabel);
   wBtn.setAttribute('aria-pressed', String(fb.watched));
+  const wSvg = wBtn.querySelector('svg');
+  if (wSvg) wSvg.setAttribute('fill', fb.watched ? 'currentColor' : 'none');
   wBtn.onclick = () => saveFb(pid, { watched: !getFb(pid).watched });
 
   const fbBox = document.getElementById('drawer-fb-box');
