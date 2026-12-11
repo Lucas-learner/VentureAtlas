@@ -3779,10 +3779,7 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
     <div id="drawer-note-sec" class="drawer-section" hidden>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
         <h3 style="margin:0">我的笔记</h3>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span id="drawer-pub-note-status" class="meta"></span>
-          <button id="drawer-pub-note-save" class="chip" style="padding:2px 10px;font-size:12px">保存</button>
-        </div>
+        <span id="drawer-pub-note-status" class="meta"></span>
       </div>
       <textarea id="drawer-pub-note" rows="3" placeholder="记录判断、竞品对比或跟进要点…" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface-soft);color:var(--ink);font:inherit;font-size:13px;line-height:1.55;resize:vertical;outline:none"></textarea>
     </div>
@@ -4826,35 +4823,34 @@ function syncDrawerControls(pid) {
   const pubNoteSec = document.getElementById('drawer-note-sec');
   const pubNoteEl = document.getElementById('drawer-pub-note');
   const pubNoteSt = document.getElementById('drawer-pub-note-status');
-  const pubNoteSave = document.getElementById('drawer-pub-note-save');
   if (pubNoteSec && pubNoteEl) {
     pubNoteSec.hidden = IS_LOCAL;
     if (!IS_LOCAL) {
       if (document.activeElement !== pubNoteEl) pubNoteEl.value = fb.note || '';
       if (pubNoteSt) {
-        pubNoteSt.textContent = authState.authenticated ? '云端同步' : '暂存本机';
+        pubNoteSt.textContent = fb.note ? (authState.authenticated ? '已同步' : '已保存') : '';
       }
       let noteTimer = null;
-      const commitPubNote = async (explicit = false) => {
+      const commitPubNote = async () => {
         if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
         const val = pubNoteEl.value.trim();
         const curFb = getFb(pid);
-        if (!explicit && val === (curFb.note || '')) return;
+        if (val === (curFb.note || '')) {
+          if (pubNoteSt) pubNoteSt.textContent = val ? (authState.authenticated ? '已同步' : '已保存') : '';
+          return;
+        }
         const patch = val ? { watched: true, note: val } : { note: '' };
         await saveFb(pid, patch);
         if (pubNoteSt) {
-          pubNoteSt.textContent = authState.authenticated ? '已云端保存' : '已保存';
+          pubNoteSt.textContent = val ? (authState.authenticated ? '已同步' : '已保存') : '';
         }
-        if (explicit) showToast(authState.authenticated ? '笔记已云端保存' : '笔记已保存至本机', false);
       };
       pubNoteEl.oninput = () => {
-        if (pubNoteSt) pubNoteSt.textContent = '未保存';
+        if (pubNoteSt) pubNoteSt.textContent = '保存中…';
         if (noteTimer) clearTimeout(noteTimer);
-        noteTimer = setTimeout(() => commitPubNote(false), 900);
+        noteTimer = setTimeout(commitPubNote, 800);
       };
-      pubNoteEl.onblur = () => commitPubNote(false);
-      pubNoteEl.onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); commitPubNote(true); } };
-      if (pubNoteSave) pubNoteSave.onclick = () => commitPubNote(true);
+      pubNoteEl.onblur = commitPubNote;
     }
   }
 
