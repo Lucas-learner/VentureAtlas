@@ -2840,9 +2840,11 @@ HTML_TEMPLATE = """<!doctype html>
 <meta property="og:title" content="投迹 · Venture Atlas — AI 硬件与应用投研雷达">
 <meta property="og:description" content="追踪早期 AI 硬件与 AI 应用创业项目、一级市场融资脉冲与主题化周报/月报">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1d1f'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E">
+<meta property="og:image" content="https://atlas.zhang.sarl/logo.png">
 <title>投迹 · Venture Atlas</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%23111111'/%3E%3Ccircle cx='14' cy='14' r='7.5' fill='none' stroke='%23ffffff' stroke-opacity='.35' stroke-width='1.5'/%3E%3Cpath d='M9.5 18.5L18.5 9.5' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='18.5' cy='9.5' r='2.3' fill='%23ffffff'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <style>
 :root {
   color-scheme: light;
@@ -5840,6 +5842,18 @@ def export_agent_bundle(payload, out_dir, base_url="https://atlas.zhang.sarl"):
         '<p><a href="/#view=agent">前往投迹 Agent 接入说明</a></p></body></html>\n'
     )
     (out / "agent" / "index.html").write_text(agent_html, encoding="utf-8")
+
+    # 7. Static brand icons (favicon.svg / favicon.ico / apple-touch-icon.png / logo.png)
+    assets_dir = Path(__file__).resolve().parent / "assets"
+    for src_name, dst_name in (
+        ("logo.svg", "favicon.svg"),
+        ("favicon.ico", "favicon.ico"),
+        ("apple-touch-icon.png", "apple-touch-icon.png"),
+        ("logo.png", "logo.png"),
+    ):
+        src_p = assets_dir / src_name
+        if src_p.exists():
+            (out / dst_name).write_bytes(src_p.read_bytes())
 
 
 def export_dashboard(db, html_out=DEFAULT_HTML, json_out=DEFAULT_EXPORT_JSON, agent_dir=None, base_url="https://atlas.zhang.sarl"):
