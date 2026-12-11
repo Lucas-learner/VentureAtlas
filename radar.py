@@ -2842,9 +2842,9 @@ HTML_TEMPLATE = """<!doctype html>
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://atlas.zhang.sarl/logo.png">
 <title>投迹 · Venture Atlas</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<link rel="icon" href="/favicon.ico?v=2" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <style>
 :root {
   color-scheme: light;
@@ -2923,7 +2923,7 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
   backdrop-filter: blur(22px) saturate(120%);
 }
 .brand { padding: 0 8px; display: flex; align-items: center; gap: 9px; border: 0; background: transparent; cursor: pointer; text-align: left; }
-.brand-mark { width: 26px; height: 26px; border-radius: 7px; background: #101115; border: 1px solid rgba(255,255,255,0.09); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+.brand-mark { width: 28px; height: 28px; border-radius: 7.5px; background: #101115; border: 1px solid rgba(255,255,255,0.09); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
 .brand-title { font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
 .nav { margin-top: 24px; display: grid; gap: 4px; }
 .nav-item {
@@ -3256,16 +3256,16 @@ tr:last-child td { border-bottom: 0; }
   <aside class="sidebar">
     <button class="brand" data-view="digest" aria-label="投迹首页">
       <span class="brand-mark" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 512 512" fill="none">
+        <svg width="28" height="28" viewBox="0 0 512 512" fill="none">
           <defs>
-            <linearGradient id="bm-silver" x1="14%" y1="86%" x2="78%" y2="24%">
-              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.0"/>
-              <stop offset="35%" stop-color="#CBD5E1" stop-opacity="0.28"/>
-              <stop offset="76%" stop-color="#F1F5F9" stop-opacity="0.88"/>
+            <linearGradient id="bm-silver" x1="10%" y1="90%" x2="84%" y2="18%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+              <stop offset="38%" stop-color="#D8DEE9" stop-opacity="0.56"/>
+              <stop offset="76%" stop-color="#F3F6FA" stop-opacity="0.94"/>
               <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1.0"/>
             </linearGradient>
           </defs>
-          <path d="M 362 98 C 363 139, 372 150, 414 152 C 374 154, 365 164, 360 190 C 336 306, 236 382, 88 400 C 226 376, 320 300, 350 184 C 350 163, 342 154, 310 152 C 352 150, 361 139, 362 98 Z" fill="url(#bm-silver)"/>
+          <path d="M 378 54 C 380 114, 392 130, 456 134 C 394 138, 382 152, 374 190 C 340 342, 224 432, 54 450 C 208 418, 314 330, 354 182 C 356 152, 344 138, 298 134 C 362 130, 374 114, 378 54 Z" fill="url(#bm-silver)"/>
         </svg>
       </span>
       <span class="brand-title">投迹</span>
