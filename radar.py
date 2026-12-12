@@ -3407,7 +3407,10 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink
 .search-input {
   width: 100%; height: 40px; border-radius: 999px; background: var(--surface);
   border: 1px solid var(--line-strong); padding: 0 36px 0 16px; font-size: 13.5px; outline: none;
+  -webkit-appearance: none; appearance: none;
 }
+.search-input::-webkit-search-cancel-button,
+.search-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
 .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--line); }
 .search-clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--muted); padding: 4px 8px; font-size: 14px; }
 .chip-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
