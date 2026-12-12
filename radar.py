@@ -1679,12 +1679,13 @@ TRIAGE_SYSTEM = """你是服务早期投资研究团队的线索粗筛助理（�
 严格保留（keep=true）的范围：
 1. **AI 硬件**：机器人与具身智能、穿戴与随身 AI 硬件、端侧与智能设备、以及直接驱动物理/机器人控制的世界模型与 VLA 技术；
 2. **AI 应用**：企业工作流 Agent、垂直行业应用（医疗/金融/制造/法律/销售等）、消费与内容应用，以及**紧贴 Agent 落地的语音交互、安全合规、评测与沙箱配套工具**；
-3. 上述方向的一级市场股权融资（含种子轮、A轮及作市场资金动向参考的成长/成熟轮）与创始人创业动向。
+3. 上述方向的一级市场股权融资（含种子轮、A轮及作市场资金动向参考的成长/成熟轮）与创始人创业动向；
+4. **前沿实验室重大旗舰模型正式发布**：一线模型实验室（OpenAI / Anthropic / Google DeepMind / DeepSeek / 月之暗面 Kimi / MiniMax / 智谱 GLM / 阿里通义 Qwen / 字节豆包 Seed / 腾讯混元 / xAI Grok / Mistral / Meta Llama / 阶跃星辰等）正式发布的新一代旗舰基座模型或重大开源模型（归入 `AI 应用`，供跟踪底层能力拐点）。
 
 必须淘汰（keep=false）的噪音：
 - 宏观政策文件、政府规划、产业基金/子基金设立公示；
 - IPO、二级市场股价、富豪榜、纯财报新闻、大会泛泛观点或综述；
-- 与具体 AI 硬件或应用无关的纯底层算力芯片/数据中心/通用千亿基座大模型榜单新闻；
+- 与具体 AI 硬件或应用无关的纯底层算力芯片/数据中心基建，以及无正式发布事件的纯跑分榜单、零散实测水文、未证实传闻；
 - 无产品化或可复用项目价值的周末 DIY 娱乐小玩具。
 
 注意同时准确标注主体类型 `entity_type_hint`：`创业团队` / `大厂新品` / `开源项目`。
@@ -2090,12 +2091,12 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
             first_seen = min(existing["first_seen"], sig_date)
             db.execute(
                 """UPDATE projects
-                   SET aliases_json=?, canonical_url=?, sub_sector=?, entity_type=?,
+                   SET aliases_json=?, canonical_url=?, domain=?, sub_sector=?, entity_type=?,
                        parent_company=?, products_json=?,
                        one_liner=?, lead=?, open_question=?, first_seen=?, updated_at=?
                    WHERE id=?""",
                 (
-                    dump_json(merged_aliases), existing["canonical_url"], sub_sector, entity_type,
+                    dump_json(merged_aliases), existing["canonical_url"], domain, sub_sector, entity_type,
                     merged_parent, dump_json(merged_prods),
                     one_liner or existing["one_liner"], lead if lead else existing["lead"],
                     open_q or existing["open_question"], first_seen,
