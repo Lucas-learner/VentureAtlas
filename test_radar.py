@@ -274,6 +274,22 @@ class RadarTests(unittest.TestCase):
         self.assertNotEqual(p_a, p_b)
         self.assertEqual(self.db.execute("SELECT canonical_url FROM projects WHERE id=?", (p_a,)).fetchone()[0], "")
 
+        # A product card matched via alias must not overwrite a company-level aggregate profile,
+        # and updated_at must track the latest signal (not first_seen).
+        self.db.execute("UPDATE projects SET products_json=? WHERE id=?", (radar.dump_json(["Kestrel Arm"]), pid1))
+        self.db.commit()
+        c_prod = dict(card1, project_name="Kestrel Gallery", aliases=["Kestrel"], canonical_url="",
+                      sub_sector="消费与内容应用", entity_type="大厂新品", one_liner="作品社区画廊", lead="社区画廊介绍",
+                      signal_date="2026-12-11")
+        p_c, merged_c = radar.upsert_enriched_project(self.db, "https://src3.com", "Product Hunt", "https://src3.com", c_prod)
+        self.assertTrue(merged_c)
+        self.assertEqual(p_c, pid1)
+        row = self.db.execute("SELECT one_liner, sub_sector, entity_type, updated_at FROM projects WHERE id=?", (pid1,)).fetchone()
+        self.assertEqual(row[0], card1["one_liner"])
+        self.assertEqual(row[1], "具身与机器人")
+        self.assertEqual(row[2], "创业团队")
+        self.assertEqual(row[3], "2026-12-11")
+
     def test_zero_dropdown_export_dual_mode_and_local_server(self):
         card = {
             "project_name": "汉阳科技",

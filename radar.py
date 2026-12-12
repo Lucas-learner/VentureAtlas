@@ -2052,10 +2052,12 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
     existing = None
     for row in db.execute(
         """SELECT id, name, aliases_json, canonical_url, one_liner, lead, open_question, first_seen,
-                  COALESCE(parent_company, ''), COALESCE(products_json, '[]')
+                  COALESCE(parent_company, ''), COALESCE(products_json, '[]'), updated_at,
+                  domain, sub_sector, entity_type
            FROM projects WHERE is_baseline=0"""
     ).fetchall():
-        pid, pname, pali_json, pcanon, pone, plead, pq, pfirst, pparent, pprods_json = row
+        (pid, pname, pali_json, pcanon, pone, plead, pq, pfirst, pparent, pprods_json, pupd,
+         pdomain, psub, pentity) = row
         p_aliases = json.loads(pali_json or "[]")
         p_prods = json.loads(pprods_json or "[]")
         p_names = {pname.lower(), *(a.lower() for a in p_aliases)}
@@ -2066,6 +2068,10 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
                 "parent_company": pparent or "",
                 "canonical_url": pcanon or canonical_url,
                 "one_liner": pone or "", "lead": plead, "open_question": pq, "first_seen": pfirst,
+                "updated_at": pupd or pfirst, "domain": pdomain, "sub_sector": psub, "entity_type": pentity,
+                # Company-level aggregate (has sub-products) matched by a product/alias rather than by its own name:
+                # keep the company profile instead of letting a single product card overwrite it.
+                "keep_profile": bool(p_prods) and name.lower() != pname.lower(),
             }
             break
 
@@ -2089,6 +2095,12 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
             merged_prods = [p for p in dict.fromkeys([*existing["products"], *extra_prods]) if p and p.lower() != existing["name"].lower()]
             merged_parent = existing["parent_company"] or parent_company
             first_seen = min(existing["first_seen"], sig_date)
+            updated_at = max(existing["updated_at"] or sig_date, sig_date)
+            if existing["keep_profile"]:
+                domain = existing["domain"] or domain
+                sub_sector = existing["sub_sector"] or sub_sector
+                entity_type = existing["entity_type"] or entity_type
+                one_liner, lead, open_q = existing["one_liner"], existing["lead"], existing["open_question"]
             db.execute(
                 """UPDATE projects
                    SET aliases_json=?, canonical_url=?, domain=?, sub_sector=?, entity_type=?,
@@ -2100,7 +2112,7 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
                     merged_parent, dump_json(merged_prods),
                     one_liner or existing["one_liner"], lead if lead else existing["lead"],
                     open_q or existing["open_question"], first_seen,
-                    max(existing["first_seen"], sig_date), pid,
+                    updated_at, pid,
                 ),
             )
         else:
