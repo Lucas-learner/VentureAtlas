@@ -2,13 +2,7 @@ __pycache__/
 *.pyc
 .DS_Store
 .env
-var/*.sqlite3
-var/*.sqlite3-*
-var/radar_export.json
-var/daily.log
-var/backfill_*.log
-var/dist/
-var/.run.lock/
+var/
 sources.local.json
 services/wewe-rss/data/
 services/wewe-rss/.env
