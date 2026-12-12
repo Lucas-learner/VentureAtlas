@@ -521,11 +521,18 @@ CREATE TABLE IF NOT EXISTS projects(
     market TEXT NOT NULL,
     one_liner TEXT DEFAULT '',
     entity_type TEXT DEFAULT '创业团队',
+    parent_company TEXT DEFAULT '',
+    products_json TEXT DEFAULT '[]',
     lead TEXT NOT NULL,
     open_question TEXT,
     is_baseline INTEGER DEFAULT 0,
     first_seen TEXT NOT NULL,
     updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS project_redirects(
+    old_id TEXT PRIMARY KEY,
+    new_id TEXT NOT NULL,
+    merged_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS signals(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -654,6 +661,10 @@ def ensure_schema(db):
             db.execute("ALTER TABLE projects ADD COLUMN one_liner TEXT DEFAULT ''")
         if "entity_type" not in proj_cols:
             db.execute("ALTER TABLE projects ADD COLUMN entity_type TEXT DEFAULT '创业团队'")
+        if "parent_company" not in proj_cols:
+            db.execute("ALTER TABLE projects ADD COLUMN parent_company TEXT DEFAULT ''")
+        if "products_json" not in proj_cols:
+            db.execute("ALTER TABLE projects ADD COLUMN products_json TEXT DEFAULT '[]'")
 
         fb_cols = {r[1] for r in db.execute("PRAGMA table_info(feedback)").fetchall()}
         if "verdict" in fb_cols and "relevance" not in fb_cols:
@@ -1804,8 +1815,10 @@ ENRICH_SYSTEM = """你是服务早期投资团队的研究员，需要把原始�
    - 严禁在中文句子中夹杂未翻译的英文普通词，专有名词/产品型号/技术缩写除外；
    - 若原文未披露具体产品形态，只用 1–2 句如实写清“目前仅披露方向或融资用途，具体产品形态待公开”。
 3. **open_question（待核验）**：1 句短句（≤45 字），指出当前最缺哪项商业或技术验证证据。
-4. **受控枚举**：
+4. **受控枚举与实体归属**：
    - `entity_type` 必须严格从以下三选一：`"创业团队"` | `"大厂新品"` | `"开源项目"`
+   - **避免按版本号分裂**：若报道的是专注型 AI 公司/创业团队（如月之暗面 Kimi、MiniMax、宇树科技、智元机器人、DeepSeek、智谱 AI、OpenAI、Anthropic 等）的新模型、新版本或新功能，`project_name` 必须填写**公司主体名**（如 `"月之暗面 (Kimi)"`、`"MiniMax"`、`"宇树科技"`），把具体产品/版本号填入 `product_name`（如 `"Kimi K2.6"`、`"Kimi 浏览器扩展"`），不要把版本号建为独立公司；
+   - 若为超大型综合巨头（Google / Apple / Meta / 字节跳动 / 阿里巴巴 / 腾讯 / 华为 / 小鹏 / 特斯拉）的跨赛道独立产品线（如 `豆包手机`、`即梦 AI`、`千问 AI 眼镜`、`Tesla Robotaxi`），`project_name` 填该产品线名（去掉小版本号），`parent_company` 填母公司名（如 `"字节跳动"`），`entity_type` 填 `"大厂新品"`；第三方独立开发者围绕大厂生态做的工具（如 `Claude Reflect`）不得归入大厂。
    - 若为 YC Launches 产品发布帖、仅标注了 YC 批次（如 YC S26/F26）而未明确披露具体融资轮次与融资金额，`funding` 必须填 `null`（不要把孵化器批次当成融资事件）。
    - `sub_sector` 必须严格从以下 8 项中选一项：
      AI 硬件：`具身与机器人` / `穿戴与随身硬件` / `世界模型与物理AI` / `端侧与智能设备`
@@ -1816,7 +1829,9 @@ ENRICH_SYSTEM = """你是服务早期投资团队的研究员，需要把原始�
 {
   "skip_after_reading": false,
   "skip_reason": "",
-  "project_name": "规范项目或公司名",
+  "project_name": "规范公司主体名（或大厂跨赛道产品线名）",
+  "parent_company": "若为大厂新品则填母公司名如 字节跳动/Google，否则留空",
+  "product_name": "若本次报道涉及具体子产品或版本号如 Kimi K2.6 则填，否则留空",
   "aliases": ["中英文别名"],
   "canonical_url": "",
   "domain": "AI 硬件" 或 "AI 应用",
@@ -1876,13 +1891,157 @@ def _normalize_entity_type(raw_val):
     return val if val in ENTITY_TYPES else "创业团队"
 
 
+def _classify_early_round(round_str):
+    """Return True if a funding round string represents an early-stage round (Seed/Angel through Series A)."""
+    r = (round_str or "").strip().lower()
+    if not r or r in ("未披露", "未知", "n/a", "轮次未披露", "新一轮"):
+        return False
+    early_tokens = ("种子", "天使", "pre-seed", "seed", "angel", "pre-a", "pre a", "a轮", "a+轮", "a++", "series a", "首轮", "早期")
+    late_tokens = ("b轮", "b+", "series b", "c轮", "series c", "d轮", "series d", "e轮", "series e", "f轮", "ipo", "上市", "并购", "被收购", "战略", "growth", "mezzanine")
+    if any(t in r for t in late_tokens):
+        return False
+    return any(t in r for t in early_tokens)
+
+
+def classify_investor_type(name):
+    """Classify a canonical investor name into CVC/大厂战投, 国资与引导基金, or VC/财务机构."""
+    n = (name or "").strip()
+    low = n.lower()
+    cvc_exact = {
+        "nvidia", "amd", "google", "gv", "capitalg", "microsoft", "m12", "amazon", "samsung", "qualcomm",
+        "salesforce ventures", "accenture ventures", "okta ventures", "twilio ventures", "lockheed martin ventures",
+        "openai", "anthropic", "meta", "intel capital", "dell technologies capital", "softbank",
+        "腾讯", "阿里巴巴", "阿里云", "蚂蚁集团", "字节跳动", "美团", "美团龙珠", "小米战投", "联想创投",
+        "蔚来资本", "百度", "bv百度风投", "宁德时代", "商汤国香资本", "商汤", "复星锐正", "华为", "哈勃投资",
+        "比亚迪", "上汽", "广汽", "北汽", "吉利", "京东", "顺丰", "科大讯飞", "360", "tcl", "日立集团", "日立创投",
+    }
+    if low in cvc_exact or any(k in n for k in ("战投", "产投", "集团旗下", "产业投资", "创投中心")):
+        if not any(g in n for g in ("国投", "国资", "引导基金", "母基金", "科学城", "亦庄", "南山战新", "深创投", "苏创投", "锡创投", "浦东创投", "上海国投", "上海科创", "上海未来", "北京", "安徽", "重庆", "中关村", "国科", "中科创星", "建发", "国寿", "厦门国贸", "梁溪")):
+            return "CVC / 大厂战投"
+    gov_keywords = (
+        "国投", "国资", "引导基金", "母基金", "科学城", "亦庄", "南山战新", "深创投", "苏创投", "锡创投",
+        "浦东创投", "上海国投", "上海科创", "上海未来", "上海半导体", "北京市人工智能", "国家人工智能",
+        "中关村", "国科投资", "中科创星", "建发新兴", "国寿长三角", "厦门国贸", "梁溪", "元禾", "毅达",
+        "光谷", "杭州科创", "安徽省投资", "重庆产业", "央视融媒体", "temasek", "gic", "mgx", "mubadala", "cppib",
+    )
+    if any(k in low for k in gov_keywords):
+        return "国资与引导基金"
+    return "VC / 财务机构"
+
+
+def merge_project_into(db, source_id, target_id, product_label=None, parent_company=None):
+    """Safely merge source_id project into target_id, preserving redirects, signals, aliases, products, and feedback."""
+    if not source_id or not target_id or source_id == target_id:
+        return False
+    src = db.execute(
+        """SELECT id, name, aliases_json, canonical_url, domain, sub_sector, market,
+                  one_liner, entity_type, parent_company, products_json, lead, open_question, first_seen, updated_at
+           FROM projects WHERE id=?""",
+        (source_id,),
+    ).fetchone()
+    tgt = db.execute(
+        """SELECT id, name, aliases_json, canonical_url, domain, sub_sector, market,
+                  one_liner, entity_type, parent_company, products_json, lead, open_question, first_seen, updated_at
+           FROM projects WHERE id=?""",
+        (target_id,),
+    ).fetchone()
+    if not src or not tgt:
+        return False
+
+    src_name = src[1]
+    tgt_name = tgt[1]
+    src_aliases = json.loads(src[2] or "[]")
+    tgt_aliases = json.loads(tgt[2] or "[]")
+    merged_aliases = [
+        a for a in dict.fromkeys([*tgt_aliases, src_name, *src_aliases])
+        if a and a.lower() != tgt_name.lower()
+    ]
+    src_prods = json.loads(src[10] or "[]")
+    tgt_prods = json.loads(tgt[10] or "[]")
+    extra_prod = [product_label.strip()] if (product_label and product_label.strip()) else []
+    if not extra_prod and src_name.lower() != tgt_name.lower():
+        extra_prod = [src_name]
+    merged_prods = [
+        p for p in dict.fromkeys([*tgt_prods, *extra_prod, *src_prods])
+        if p and p.lower() != tgt_name.lower()
+    ]
+    merged_canon = tgt[3] or src[3] or ""
+    merged_parent = parent_company if parent_company is not None else (tgt[9] or src[9] or "")
+    merged_first = min(tgt[13], src[13]) if (tgt[13] and src[13]) else (tgt[13] or src[13])
+    merged_upd = max(tgt[14], src[14]) if (tgt[14] and src[14]) else (tgt[14] or src[14])
+    ts = now_iso()
+
+    with db:
+        # Move signals cleanly (skip duplicates by raw_url)
+        for srow in db.execute(
+            """SELECT raw_url, source, signal_date, signal_type, summary, evidence_url, evidence_label, funding_json, created_at
+               FROM signals WHERE project_id=?""",
+            (source_id,),
+        ).fetchall():
+            db.execute(
+                """INSERT OR IGNORE INTO signals
+                   (project_id, raw_url, source, signal_date, signal_type, summary, evidence_url, evidence_label, funding_json, created_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (target_id, *srow),
+            )
+        db.execute("DELETE FROM signals WHERE project_id=?", (source_id,))
+
+        # Merge feedback if present
+        s_fb = db.execute("SELECT watched, is_read, relevance, card_issue, note, updated_at FROM feedback WHERE project_id=?", (source_id,)).fetchone()
+        if s_fb:
+            t_fb = db.execute("SELECT watched, is_read, relevance, card_issue, note, updated_at FROM feedback WHERE project_id=?", (target_id,)).fetchone()
+            if not t_fb:
+                db.execute("UPDATE feedback SET project_id=? WHERE project_id=?", (target_id, source_id))
+            else:
+                w = max(int(t_fb[0] or 0), int(s_fb[0] or 0))
+                r = max(int(t_fb[1] or 0), int(s_fb[1] or 0))
+                rel = t_fb[2] or s_fb[2] or ""
+                ci = max(int(t_fb[3] or 0), int(s_fb[3] or 0))
+                note = t_fb[4] if (t_fb[4] and t_fb[4].strip()) else (s_fb[4] or "")
+                db.execute(
+                    "UPDATE feedback SET watched=?, is_read=?, relevance=?, card_issue=?, note=?, updated_at=? WHERE project_id=?",
+                    (w, r, rel, ci, note, max(t_fb[5], s_fb[5]), target_id),
+                )
+                db.execute("DELETE FROM feedback WHERE project_id=?", (source_id,))
+
+        # Merge memos if target lacks one
+        s_memo = db.execute("SELECT markdown, updated_at FROM memos WHERE project_id=?", (source_id,)).fetchone()
+        if s_memo:
+            t_memo = db.execute("SELECT 1 FROM memos WHERE project_id=?", (target_id,)).fetchone()
+            if not t_memo:
+                db.execute("UPDATE memos SET project_id=? WHERE project_id=?", (target_id, source_id))
+            else:
+                db.execute("DELETE FROM memos WHERE project_id=?", (source_id,))
+
+        # Update target project metadata
+        db.execute(
+            """UPDATE projects
+               SET aliases_json=?, canonical_url=?, parent_company=?, products_json=?, first_seen=?, updated_at=?
+               WHERE id=?""",
+            (dump_json(merged_aliases), merged_canon, merged_parent, dump_json(merged_prods), merged_first, merged_upd, target_id),
+        )
+
+        # Record redirect and flatten any existing chains
+        db.execute("UPDATE project_redirects SET new_id=?, merged_at=? WHERE new_id=?", (target_id, ts, source_id))
+        db.execute(
+            "INSERT OR REPLACE INTO project_redirects(old_id, new_id, merged_at) VALUES(?,?,?)",
+            (source_id, target_id, ts),
+        )
+        db.execute("DELETE FROM projects WHERE id=?", (source_id,))
+    return True
+
+
 def upsert_enriched_project(db, raw_url, source, evidence_url, card):
     """Merge enriched card into existing non-baseline project or create a new project + signal."""
     ts = now_iso()
     name = (card.get("project_name") or "").strip()
     if not name:
         raise ValueError("缺少 project_name")
+    parent_company = (card.get("parent_company") or "").strip()
+    product_name = (card.get("product_name") or "").strip()
     aliases = [a.strip() for a in (card.get("aliases") or []) if isinstance(a, str) and a.strip()]
+    if product_name and product_name.lower() != name.lower() and product_name not in aliases:
+        aliases.append(product_name)
     canonical_url = (card.get("canonical_url") or "").strip()
     canon_key = normalize_canonical_key(canonical_url)
     if not canon_key or canonical_url == raw_url:
@@ -1891,15 +2050,19 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
 
     existing = None
     for row in db.execute(
-        "SELECT id, name, aliases_json, canonical_url, one_liner, lead, open_question, first_seen FROM projects WHERE is_baseline=0"
+        """SELECT id, name, aliases_json, canonical_url, one_liner, lead, open_question, first_seen,
+                  COALESCE(parent_company, ''), COALESCE(products_json, '[]')
+           FROM projects WHERE is_baseline=0"""
     ).fetchall():
-        pid, pname, pali_json, pcanon, pone, plead, pq, pfirst = row
-        p_aliases = json.loads(pali_json)
+        pid, pname, pali_json, pcanon, pone, plead, pq, pfirst, pparent, pprods_json = row
+        p_aliases = json.loads(pali_json or "[]")
+        p_prods = json.loads(pprods_json or "[]")
         p_names = {pname.lower(), *(a.lower() for a in p_aliases)}
         p_key = normalize_canonical_key(pcanon)
         if (canon_key and p_key and canon_key == p_key) or (candidate_names & p_names):
             existing = {
-                "id": pid, "name": pname, "aliases": p_aliases,
+                "id": pid, "name": pname, "aliases": p_aliases, "products": p_prods,
+                "parent_company": pparent or "",
                 "canonical_url": pcanon or canonical_url,
                 "one_liner": pone or "", "lead": plead, "open_question": pq, "first_seen": pfirst,
             }
@@ -1921,14 +2084,19 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
         if existing:
             pid = existing["id"]
             merged_aliases = [a for a in dict.fromkeys([*existing["aliases"], name, *aliases]) if a.lower() != existing["name"].lower()]
+            extra_prods = [product_name] if product_name else []
+            merged_prods = [p for p in dict.fromkeys([*existing["products"], *extra_prods]) if p and p.lower() != existing["name"].lower()]
+            merged_parent = existing["parent_company"] or parent_company
             first_seen = min(existing["first_seen"], sig_date)
             db.execute(
                 """UPDATE projects
                    SET aliases_json=?, canonical_url=?, sub_sector=?, entity_type=?,
+                       parent_company=?, products_json=?,
                        one_liner=?, lead=?, open_question=?, first_seen=?, updated_at=?
                    WHERE id=?""",
                 (
                     dump_json(merged_aliases), existing["canonical_url"], sub_sector, entity_type,
+                    merged_parent, dump_json(merged_prods),
                     one_liner or existing["one_liner"], lead if lead else existing["lead"],
                     open_q or existing["open_question"], first_seen,
                     max(existing["first_seen"], sig_date), pid,
@@ -1937,13 +2105,15 @@ def upsert_enriched_project(db, raw_url, source, evidence_url, card):
         else:
             pid = _slug_id(name, canon_key)
             dedup_aliases = [a for a in dict.fromkeys(aliases) if a.lower() != name.lower()]
+            init_prods = [product_name] if (product_name and product_name.lower() != name.lower()) else []
             db.execute(
                 """INSERT INTO projects
-                   (id, name, aliases_json, canonical_url, domain, sub_sector, market, one_liner, entity_type, lead, open_question, is_baseline, first_seen, updated_at)
-                   VALUES(?,?,?,?,?,?,?,?,?,?,?,0,?,?)""",
+                   (id, name, aliases_json, canonical_url, domain, sub_sector, market, one_liner, entity_type, parent_company, products_json, lead, open_question, is_baseline, first_seen, updated_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)""",
                 (
                     pid, name, dump_json(dedup_aliases), canonical_url, domain, sub_sector,
-                    market, one_liner, entity_type, lead, open_q, sig_date, sig_date,
+                    market, one_liner, entity_type, parent_company, dump_json(init_prods),
+                    lead, open_q, sig_date, sig_date,
                 ),
             )
         db.execute(
@@ -2873,12 +3043,14 @@ def build_export_payload(db, mode="public"):
 
     proj_rows = db.execute(
         """SELECT id, name, aliases_json, canonical_url, domain, sub_sector, market,
-                  one_liner, entity_type, lead, open_question, first_seen, updated_at
+                  one_liner, entity_type, COALESCE(parent_company, ''), COALESCE(products_json, '[]'),
+                  lead, open_question, first_seen, updated_at
            FROM projects
            WHERE is_baseline=0
            ORDER BY updated_at DESC, first_seen DESC"""
     ).fetchall()
     proj_meta = {r[0]: r for r in proj_rows}
+    redirect_map = dict(db.execute("SELECT old_id, new_id FROM project_redirects").fetchall())
 
     for pid, raw_url, source, sdate, stype, summary, eurl, elabel, fjson in db.execute(
         """SELECT project_id, raw_url, source, signal_date, signal_type, summary, evidence_url, evidence_label, funding_json
@@ -2928,14 +3100,39 @@ def build_export_payload(db, mode="public"):
             })
 
     funding_events = _dedupe_funding_events(funding_events)
+    funding_by_proj = defaultdict(list)
+    for fe in funding_events:
+        funding_by_proj[fe["project_id"]].append(fe)
+    investor_types = {}
+    for fe in funding_events:
+        for inv in (fe.get("investors") or []):
+            if inv not in investor_types:
+                investor_types[inv] = classify_investor_type(inv)
 
     projects = []
-    for pid, name, ali_json, canon_url, dom, sub_sec, mkt, one_liner, ent_type, lead, open_q, first_s, upd in proj_rows:
+    for pid, name, ali_json, canon_url, dom, sub_sec, mkt, one_liner, ent_type, parent_co, prods_json, lead, open_q, first_s, upd in proj_rows:
         ent_type = "开源项目" if ent_type == "个人开源" else (ent_type or "创业团队")
         sigs = signals_by_proj.get(pid, [])
         primary_type = sigs[0]["signal_type"] if sigs else "产品发布"
         distinct_sources = sorted({s["source"] for s in sigs})
-        has_funding = any(s.get("funding") for s in sigs)
+        proj_fundings = funding_by_proj.get(pid, [])
+        has_funding = bool(proj_fundings) or any(s.get("funding") for s in sigs)
+        latest_round = proj_fundings[0]["round"] if proj_fundings else ""
+        latest_amount = proj_fundings[0]["amount_raw"] if proj_fundings else ""
+        is_early_round = any(_classify_early_round(fe.get("round")) for fe in proj_fundings)
+        known_investors = []
+        seen_ki = set()
+        for fe in proj_fundings:
+            for inv in (fe.get("investors") or []):
+                if inv not in seen_ki:
+                    seen_ki.add(inv)
+                    known_investors.append(inv)
+        latest_signal = {
+            "date": sigs[0]["signal_date"],
+            "type": sigs[0]["signal_type"],
+            "summary": sigs[0]["summary"],
+            "source": sigs[0]["source"],
+        } if sigs else None
         has_yc = "YC Launches" in distinct_sources
         reasons = []
         if len(distinct_sources) >= 2:
@@ -2951,7 +3148,9 @@ def build_export_payload(db, mode="public"):
         projects.append({
             "id": pid,
             "name": name,
-            "aliases": json.loads(ali_json),
+            "aliases": json.loads(ali_json or "[]"),
+            "parent_company": parent_co or "",
+            "products": json.loads(prods_json or "[]"),
             "canonical_url": canon_url or "",
             "domain": dom,
             "sub_sector": sub_sec,
@@ -2960,6 +3159,11 @@ def build_export_payload(db, mode="public"):
             "entity_type": ent_type or "创业团队",
             "signal_type": primary_type,
             "has_funding": has_funding,
+            "latest_round": latest_round,
+            "latest_amount": latest_amount,
+            "is_early_round": is_early_round,
+            "known_investors": known_investors,
+            "latest_signal": latest_signal,
             "is_featured": is_featured,
             "featured_reasons": reasons[:2],
             "source_count": len(distinct_sources),
@@ -3055,8 +3259,9 @@ def build_export_payload(db, mode="public"):
         "generated_at": now_iso(),
         "reference_date": today_str(),
         "projects": projects,
+        "redirects": redirect_map,
         "digests": digests_by_type,
-        "funding": {"events": funding_events},
+        "funding": {"events": funding_events, "investor_types": investor_types},
         "sources": source_funnel,
         "llm_summary": llm_summary,
     }
@@ -3451,8 +3656,46 @@ tr:last-child td { border-bottom: 0; }
 .sk-box { height: 140px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden; }
 .sk-card::after, .sk-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--surface-soft), transparent); animation: sk-shimmer 1.4s infinite; }
 @keyframes sk-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.facts-card {
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px 14px; display: grid; gap: 9px; margin-top: 6px;
+}
+.fact-row { display: grid; grid-template-columns: 76px 1fr; gap: 8px; align-items: baseline; font-size: 13px; line-height: 1.55; }
+.fact-label { color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.fact-val { color: var(--ink-body); min-width: 0; }
+.fact-rounds { display: grid; gap: 4px; }
+.peer-list { display: grid; gap: 6px; margin-top: 6px; }
+.peer-item {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); text-align: left; cursor: pointer;
+}
+.peer-item:hover { border-color: var(--line-strong); background: var(--surface-soft); }
+.peer-item-main { min-width: 0; flex: 1; }
+.peer-item-name { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.peer-item-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.latest-tag {
+  display: inline-block; font-size: 11px; font-weight: 600; color: var(--ink);
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 5px;
+  padding: 0 5px; margin-right: 5px; vertical-align: 1px;
+}
+.radar-row-prods { font-size: 11.5px; color: var(--faint); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-rhythm-wrap { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.inv-rhythm-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; align-items: end; height: 58px; margin-top: 6px; }
+.inv-rhythm-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+.inv-rhythm-num { font-size: 10px; color: var(--muted); line-height: 1; min-height: 10px; }
+.inv-rhythm-bar { width: 100%; max-width: 24px; border-radius: 3px 3px 0 0; background: var(--accent); opacity: 0.72; min-height: 2px; transition: opacity .15s; }
+.inv-rhythm-bar.is-zero { background: var(--line-strong); opacity: 0.35; }
+.inv-rhythm-lbl { font-size: 10px; color: var(--faint); line-height: 1; }
 [hidden] { display: none !important; }
 @media (max-width: 820px) {
+  .chip-bar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  .chip-bar::-webkit-scrollbar { display: none; }
+  .chip-bar .chip, .chip-bar .meta, .chip-bar .chip-sep { flex-shrink: 0; }
+  #radar-sector-chips { flex-wrap: nowrap !important; }
+  .fact-row { grid-template-columns: 68px 1fr; }
+  .radar-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .radar-row-side { justify-content: space-between; }
   .page-head { gap: 10px; }
   .page-head h1 { font-size: 19px; line-height: 1.3; }
   .icon-label-btn .btn-label { display: none; }
@@ -3607,11 +3850,11 @@ tr:last-child td { border-bottom: 0; }
 
     <section id="view-radar" hidden>
       <div class="search-wrap">
-        <input id="site-search" class="search-input" type="search" placeholder="搜索公司名、一句话定位、细分赛道、投资方…">
+        <input id="site-search" class="search-input" type="search" placeholder="搜索公司名、旗下产品/版本、一句话定位、细分赛道、投资方…">
         <button id="search-clear" class="search-clear" hidden aria-label="清空搜索">×</button>
       </div>
       <div class="chip-bar" id="radar-row1">
-        <button class="chip" data-dom="" aria-pressed="true">全部</button>
+        <button class="chip" data-dom="" aria-pressed="true">全部赛道</button>
         <button class="chip" data-dom="AI 硬件" aria-pressed="false">AI 硬件</button>
         <button class="chip" data-dom="AI 应用" aria-pressed="false">AI 应用</button>
         <span class="chip-sep"></span>
@@ -3629,16 +3872,27 @@ tr:last-child td { border-bottom: 0; }
         <button id="r-date-clear" class="btn-xs">重置</button>
       </div>
       <div class="chip-bar" id="radar-row2">
-        <span class="meta" style="margin-right:2px">主体(可多选)：</span>
+        <span class="meta" style="margin-right:2px">市场：</span>
+        <button class="chip" data-rmkt="" aria-pressed="true">全部市场</button>
+        <button class="chip" data-rmkt="中国" aria-pressed="false">中国</button>
+        <button class="chip" data-rmkt="美国" aria-pressed="false">美国</button>
+        <button class="chip" data-rmkt="海外其他" aria-pressed="false">海外其他</button>
+        <span class="chip-sep"></span>
+        <span class="meta" style="margin-right:2px">主体：</span>
         <button class="chip" data-ent="创业团队" aria-pressed="false">创业团队</button>
         <button class="chip" data-ent="大厂新品" aria-pressed="false">大厂新品</button>
         <button class="chip" data-ent="开源项目" aria-pressed="false">开源项目</button>
+      </div>
+      <div class="chip-bar" id="radar-row3">
+        <span class="meta" style="margin-right:2px">融资：</span>
+        <button class="chip" data-rfund="" aria-pressed="true">全部</button>
+        <button class="chip" data-rfund="funding" aria-pressed="false">已披露融资</button>
+        <button class="chip" data-rfund="early" aria-pressed="false">早期轮次（种子～A轮）</button>
         <span class="chip-sep"></span>
         <button class="chip" data-fflag="featured" aria-pressed="false">本期重点</button>
-        <button class="chip" data-fflag="funding" aria-pressed="false">含融资</button>
       </div>
       <div class="chip-bar" id="radar-sector-bar">
-        <span class="meta" style="margin-right:2px">细分(可多选)：</span>
+        <span class="meta" style="margin-right:2px">细分：</span>
         <div id="radar-sector-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
       </div>
       <div class="sub-bar">
@@ -3728,6 +3982,11 @@ tr:last-child td { border-bottom: 0; }
         <button class="chip" data-idom="" aria-pressed="true">全部赛道</button>
         <button class="chip" data-idom="AI 硬件" aria-pressed="false">AI 硬件</button>
         <button class="chip" data-idom="AI 应用" aria-pressed="false">AI 应用</button>
+        <span class="chip-sep"></span>
+        <button class="chip" data-itype="" aria-pressed="true">全部类型</button>
+        <button class="chip" data-itype="VC / 财务机构" aria-pressed="false">VC</button>
+        <button class="chip" data-itype="CVC / 大厂战投" aria-pressed="false">CVC / 大厂战投</button>
+        <button class="chip" data-itype="国资与引导基金" aria-pressed="false">国资与引导基金</button>
       </div>
       <div class="sub-bar" style="margin-bottom:12px;justify-content:flex-start;gap:10px">
         <input id="inv-page-search" type="search" placeholder="搜索投资机构（如 a16z / 红杉中国 / Sequoia / 高瓴 / 奇绩）" style="max-width:380px;width:100%;height:36px;border-radius:999px;padding:0 14px;font-size:13px;border:1px solid var(--line-strong);background:var(--surface);outline:none">
@@ -3993,6 +4252,10 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
       <p id="drawer-lead" class="lead"></p>
       <div id="drawer-openq" class="open-q" hidden></div>
     </div>
+    <div id="drawer-facts-sec" class="drawer-section">
+      <h3>核心事实</h3>
+      <div id="drawer-facts" class="facts-card"></div>
+    </div>
     <div id="drawer-fb-box" class="drawer-fb" hidden>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <div style="display:flex;gap:6px">
@@ -4024,6 +4287,10 @@ curl -s https://atlas.zhang.sarl/api/latest.json | python3 -c "import sys,json; 
       </div>
       <div id="drawer-memo-status" class="meta"></div>
       <div id="drawer-memo-body" class="memo-pre" hidden></div>
+    </div>
+    <div id="drawer-peers-sec" class="drawer-section" hidden>
+      <h3>同赛道其他项目</h3>
+      <div id="drawer-peers" class="peer-list"></div>
     </div>
   </aside>
 </div>
@@ -4251,8 +4518,19 @@ async function initPublicAuth() {
 function getFb(pid) {
   const base = { watched: false, relevance: '', card_issue: false, note: '' };
   if (IS_LOCAL) return { ...base, ...serverFb[pid] };
-  if (authState.authenticated) return { ...base, ...localStore[pid], ...(authState.watchlist[pid] || { watched: false }) };
-  return { ...base, ...localStore[pid] };
+  const mergeRedirected = (store) => {
+    let acc = store && store[pid] ? { ...store[pid] } : null;
+    const redirs = DATA.redirects || {};
+    for (const [oldId, newId] of Object.entries(redirs)) {
+      if (newId === pid && store && store[oldId]) {
+        const prev = store[oldId];
+        acc = acc ? { ...prev, ...acc, watched: Boolean(acc.watched || prev.watched), note: acc.note || prev.note || '' } : { ...prev };
+      }
+    }
+    return acc || {};
+  };
+  if (authState.authenticated) return { ...base, ...mergeRedirected(localStore), ...mergeRedirected(authState.watchlist) };
+  return { ...base, ...mergeRedirected(localStore) };
 }
 
 async function saveFb(pid, patch) {
@@ -4530,7 +4808,7 @@ for (const b of document.querySelectorAll('[data-copy-text], [data-copy-target]'
 
 // Filters state (zero dropdowns)
 const state = {
-  query: '', domain: '',
+  query: '', domain: '', market: '', fundFilter: '',
   entities: new Set(prefs.defaultEntities || []),
   focusFlags: new Set(),
   sectors: new Set(),
@@ -4538,7 +4816,7 @@ const state = {
   sourceTag: '',
   rsort: 'score', rlayout: 'list', rlimit: 100,
   fdays: String(prefs.defaultDays), ffrom: '', fto: '', fdom: '', fmkt: '', finv: '', finvQ: '',
-  idays: '0', imkt: '', idom: '', isearch: '', isel: '',
+  idays: '0', imkt: '', idom: '', itype: '', isearch: '', isel: '',
   openPid: '', ptype: 'week', pkey: '',
 };
 
@@ -4561,10 +4839,16 @@ function syncRadarFilterChips() {
     b.setAttribute('aria-pressed', String(b.dataset.days === state.days));
   }
   document.getElementById('radar-custom-dates').hidden = state.days !== 'custom';
+  for (const b of document.querySelectorAll('#radar-row2 [data-rmkt]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.rmkt === state.market));
+  }
   for (const b of document.querySelectorAll('#radar-row2 [data-ent]')) {
     b.setAttribute('aria-pressed', String(state.entities.has(b.dataset.ent)));
   }
-  for (const b of document.querySelectorAll('#radar-row2 [data-fflag]')) {
+  for (const b of document.querySelectorAll('#radar-row3 [data-rfund]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.rfund === state.fundFilter));
+  }
+  for (const b of document.querySelectorAll('#radar-row3 [data-fflag]')) {
     b.setAttribute('aria-pressed', String(state.focusFlags.has(b.dataset.fflag)));
   }
   const secList = state.domain ? (DOMAIN_SECTORS[state.domain] || ALL_SECTORS) : ALL_SECTORS;
@@ -4613,18 +4897,36 @@ document.getElementById('r-date-clear').onclick = () => {
   renderRadar();
 };
 
-for (const b of document.querySelectorAll('#radar-row2 [data-ent]')) {
+for (const b of document.querySelectorAll('#radar-row2 [data-rmkt]')) {
   b.onclick = () => {
-    const val = b.dataset.ent;
-    if (state.entities.has(val)) state.entities.delete(val); else state.entities.add(val);
+    state.market = b.dataset.rmkt;
+    state.rlimit = 100;
     syncRadarFilterChips();
     renderRadar();
   };
 }
-for (const b of document.querySelectorAll('#radar-row2 [data-fflag]')) {
+for (const b of document.querySelectorAll('#radar-row2 [data-ent]')) {
+  b.onclick = () => {
+    const val = b.dataset.ent;
+    if (state.entities.has(val)) state.entities.delete(val); else state.entities.add(val);
+    state.rlimit = 100;
+    syncRadarFilterChips();
+    renderRadar();
+  };
+}
+for (const b of document.querySelectorAll('#radar-row3 [data-rfund]')) {
+  b.onclick = () => {
+    state.fundFilter = b.dataset.rfund;
+    state.rlimit = 100;
+    syncRadarFilterChips();
+    renderRadar();
+  };
+}
+for (const b of document.querySelectorAll('#radar-row3 [data-fflag]')) {
   b.onclick = () => {
     const val = b.dataset.fflag;
     if (state.focusFlags.has(val)) state.focusFlags.delete(val); else state.focusFlags.add(val);
+    state.rlimit = 100;
     syncRadarFilterChips();
     renderRadar();
   };
@@ -4748,13 +5050,23 @@ function buildCardElement(p) {
     ? `<span class="pill pill-soft">${p.source_count} 源报道</span>` : '';
   const srcTagsHtml = (p.sources || []).map(s => `<button class="pill pill-soft pill-btn src-tag" data-src="${esc(s)}">${esc(s)}</button>`).join('');
 
+  const parentHtml = p.parent_company ? `<span class="pill pill-soft">${esc(p.parent_company)}</span>` : '';
+  const fundLabel = p.has_funding
+    ? ((p.latest_round && p.latest_round !== '未披露' ? p.latest_round : '含融资') + (p.latest_amount && p.latest_amount !== '未披露' ? ' · ' + p.latest_amount : ''))
+    : '';
+  const latestSigHtml = p.latest_signal && p.latest_signal.summary
+    ? `<div class="radar-row-desc" style="margin-top:6px"><span class="latest-tag">最新 · ${esc((p.latest_signal.date || '').slice(5))}</span>${esc(p.latest_signal.summary)}</div>` : '';
+  const prodsHtml = (p.products || []).length
+    ? `<div class="radar-row-prods">旗下产品/版本：${esc(p.products.slice(0, 5).join(' · '))}</div>` : '';
+
   el.innerHTML = `
     <div class="card-top">
       <div class="pills">
         <span class="pill ${domPill}">${esc(p.domain)}</span>
         <button class="pill pill-soft pill-btn sec-tag" data-sec="${esc(p.sub_sector)}">${esc(p.sub_sector)}</button>
         <span class="pill pill-soft">${esc(p.entity_type)}</span>
-        ${p.has_funding ? '<span class="pill pill-fund">含融资</span>' : ''}
+        ${parentHtml}
+        ${fundLabel ? `<span class="pill pill-fund">${esc(fundLabel)}</span>` : ''}
         ${featHtml}
         ${multiSrcHtml}
       </div>
@@ -4766,6 +5078,8 @@ function buildCardElement(p) {
     </div>
     ${p.one_liner ? `<p class="one-liner">${esc(p.one_liner)}</p>` : ''}
     <p class="lead">${esc(p.lead)}</p>
+    ${latestSigHtml}
+    ${prodsHtml}
     <div class="card-foot">
       <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
         <span>${esc(p.market)} · ${(p.signals || []).length} 条历史 · </span>${srcTagsHtml}
@@ -4805,7 +5119,8 @@ function buildCardElement(p) {
 function matchesSearch(p, q) {
   if (!q) return true;
   const hay = [
-    p.name, ...(p.aliases || []), p.one_liner, p.lead, p.sub_sector, p.market,
+    p.name, p.parent_company || '', ...(p.aliases || []), ...(p.products || []),
+    p.one_liner, p.lead, p.sub_sector, p.market, ...(p.known_investors || []),
     ...(p.signals || []).map(s => s.summary + ' ' + (s.funding ? (s.funding.investors || []).join(' ') : '')),
   ].join(' ').toLowerCase();
   return hay.includes(q);
@@ -4836,17 +5151,27 @@ function buildListRowElement(p) {
     ? `<span class="pill pill-fund">${esc((latestFund.funding.round && latestFund.funding.round !== '未披露' ? latestFund.funding.round : '含融资') + (latestFund.funding.amount_raw && latestFund.funding.amount_raw !== '未披露' ? ' · ' + latestFund.funding.amount_raw : ''))}</span>`
     : (p.has_funding ? '<span class="pill pill-fund">含融资</span>' : '');
   const dt = (p.updated_at || p.first_seen || '').slice(0, 10);
+  const parentTag = p.parent_company ? `<span class="pill pill-soft">${esc(p.parent_company)}</span>` : '';
+  const latestSum = p.latest_signal && p.latest_signal.summary ? p.latest_signal.summary : '';
+  const descHtml = latestSum && (p.products && p.products.length || (p.signals || []).length > 1)
+    ? `<span class="latest-tag">最新</span>${esc(latestSum)}`
+    : esc(p.one_liner || latestSum || p.lead || '');
+  const prodsLine = (p.products || []).length
+    ? `<div class="radar-row-prods">旗下产品/版本：${esc(p.products.slice(0, 4).join(' · '))}${p.products.length > 4 ? ` 等 ${p.products.length} 项` : ''}</div>`
+    : '';
   row.innerHTML = `
     <div class="radar-row-main">
       <div class="radar-row-head">
         <span class="radar-row-name">${esc(p.name)}</span>
         <span class="pill ${domPill}">${esc(p.sub_sector)}</span>
         <span class="pill pill-soft">${esc(p.entity_type)}</span>
+        ${parentTag}
         <span class="pill pill-soft">${esc(p.market)}</span>
         ${fundBadge}
         ${p.source_count > 1 ? `<span class="pill pill-soft">${p.source_count} 源</span>` : ''}
       </div>
-      <div class="radar-row-desc">${esc(p.one_liner || p.lead || '')}</div>
+      <div class="radar-row-desc">${descHtml}</div>
+      ${prodsLine}
     </div>
     <div class="radar-row-side">
       <span class="meta" style="white-space:nowrap">${esc(dt)}</span>
@@ -4882,9 +5207,11 @@ function renderRadar() {
     if (hideNoise && fb.relevance === 'noise') continue;
     if (!matchesDateFilter(p.updated_at || p.first_seen, state.days, state.from, state.to)) continue;
     if (state.domain && p.domain !== state.domain) continue;
+    if (state.market && p.market !== state.market) continue;
     if (state.entities.size && !state.entities.has(p.entity_type)) continue;
+    if (state.fundFilter === 'funding' && !p.has_funding) continue;
+    if (state.fundFilter === 'early' && !p.is_early_round) continue;
     if (state.focusFlags.has('featured') && !p.is_featured) continue;
-    if (state.focusFlags.has('funding') && !p.has_funding) continue;
     if (state.sectors.size && !state.sectors.has(p.sub_sector)) continue;
     if (state.sourceTag && !(p.sources || []).includes(state.sourceTag)) continue;
     if (!matchesSearch(p, state.query)) continue;
@@ -4944,8 +5271,10 @@ function renderRadar() {
 // Company Profile Drawer
 const drawerWrap = document.getElementById('company-drawer');
 function openDrawer(pid) {
-  const p = DATA.projects.find(x => x.id === pid);
+  const resolvedPid = (DATA.redirects && DATA.redirects[pid]) || pid;
+  const p = DATA.projects.find(x => x.id === resolvedPid);
   if (!p) return;
+  pid = p.id;
   state.openPid = pid;
 
   const domPill = p.domain === 'AI 硬件' ? 'pill-hw' : 'pill-app';
@@ -4953,6 +5282,7 @@ function openDrawer(pid) {
     <span class="pill ${domPill}">${esc(p.domain)}</span>
     <span class="pill pill-soft">${esc(p.sub_sector)}</span>
     <span class="pill pill-soft">${esc(p.entity_type)}</span>
+    ${p.parent_company ? `<span class="pill pill-soft">${esc(p.parent_company)}</span>` : ''}
     <span class="pill pill-soft">${esc(p.market)}</span>
     ${p.is_featured && p.featured_reasons.length ? `<span class="pill pill-feat">重点 · ${esc(p.featured_reasons.join(' / '))}</span>` : ''}
   `;
@@ -4965,6 +5295,81 @@ function openDrawer(pid) {
   document.getElementById('drawer-lead').textContent = p.lead || '';
   const oq = document.getElementById('drawer-openq');
   if (p.open_question) { oq.textContent = '待核验：' + p.open_question; oq.hidden = false; } else { oq.hidden = true; }
+
+  // Core Facts Card (100% deterministic from collected evidence)
+  const factsEl = document.getElementById('drawer-facts');
+  if (factsEl) {
+    const factRows = [];
+    if (p.latest_signal && p.latest_signal.summary) {
+      factRows.push(`<div class="fact-row"><span class="fact-label">最新进展</span><div class="fact-val"><strong>${esc(p.latest_signal.date)}</strong> · ${esc(p.latest_signal.type)} · ${esc(p.latest_signal.summary)}</div></div>`);
+    }
+    const projFunds = (DATA.funding && DATA.funding.events ? DATA.funding.events : []).filter(e => e.project_id === p.id);
+    if (projFunds.length === 1) {
+      const fe = projFunds[0];
+      factRows.push(`<div class="fact-row"><span class="fact-label">融资记录</span><div class="fact-val"><span class="pill pill-fund">${esc(fe.round)} · ${esc(fe.amount_raw)}</span> <span class="meta">${esc(fe.signal_date)}</span></div></div>`);
+    } else if (projFunds.length > 1) {
+      const roundsHtml = projFunds.map(fe => `<div><span class="pill pill-fund">${esc(fe.round)} · ${esc(fe.amount_raw)}</span> <span class="meta">${esc(fe.signal_date)}</span></div>`).join('');
+      factRows.push(`<div class="fact-row"><span class="fact-label">融资记录</span><div class="fact-val fact-rounds"><span class="meta">样本内收录 ${projFunds.length} 轮（按原文披露列示）</span>${roundsHtml}</div></div>`);
+    }
+    if ((p.known_investors || []).length) {
+      const invBtns = p.known_investors.map(inv => `<button class="pill pill-soft pill-btn drawer-inv-jump" data-inv="${esc(inv)}">${esc(inv)}</button>`).join('');
+      factRows.push(`<div class="fact-row"><span class="fact-label">已知投资方</span><div class="fact-val pills">${invBtns}</div></div>`);
+    }
+    if ((p.products || []).length) {
+      const prodPills = p.products.map(pr => `<span class="pill pill-soft">${esc(pr)}</span>`).join('');
+      factRows.push(`<div class="fact-row"><span class="fact-label">旗下产品</span><div class="fact-val pills">${prodPills}</div></div>`);
+    }
+    if (p.parent_company) {
+      const siblings = DATA.projects.filter(x => x.id !== p.id && x.parent_company === p.parent_company).slice(0, 5);
+      const sibHtml = siblings.length
+        ? `<div class="pills" style="margin-top:4px">${siblings.map(x => `<button class="pill pill-soft pill-btn drawer-peer-jump" data-pid="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`
+        : '';
+      factRows.push(`<div class="fact-row"><span class="fact-label">所属母公司</span><div class="fact-val"><strong>${esc(p.parent_company)}</strong>${siblings.length ? ' <span class="meta">· 同母公司其他 AI 产品：</span>' : ''}${sibHtml}</div></div>`);
+    }
+    factRows.push(`<div class="fact-row"><span class="fact-label">收录轨迹</span><div class="fact-val meta">首次收录 ${esc(p.first_seen)} · ${p.source_count || 1} 家信源 · ${(p.signals || []).length} 条动态</div></div>`);
+    factsEl.innerHTML = factRows.join('');
+    for (const b of factsEl.querySelectorAll('.drawer-inv-jump')) {
+      b.onclick = () => { closeDrawer(); openInvestor(b.dataset.inv); };
+    }
+    for (const b of factsEl.querySelectorAll('.drawer-peer-jump')) {
+      b.onclick = () => openDrawer(b.dataset.pid);
+    }
+  }
+
+  // Same-sector Peer Projects (pure objective taxonomy match)
+  const peersSec = document.getElementById('drawer-peers-sec');
+  const peersEl = document.getElementById('drawer-peers');
+  if (peersSec && peersEl) {
+    const peers = DATA.projects
+      .filter(x => x.id !== p.id && x.sub_sector === p.sub_sector)
+      .sort((a, b) => {
+        const sameEntA = a.entity_type === p.entity_type ? 1 : 0;
+        const sameEntB = b.entity_type === p.entity_type ? 1 : 0;
+        if (sameEntB !== sameEntA) return sameEntB - sameEntA;
+        const sameMktA = a.market === p.market ? 1 : 0;
+        const sameMktB = b.market === p.market ? 1 : 0;
+        if (sameMktB !== sameMktA) return sameMktB - sameMktA;
+        return projectScore(b) - projectScore(a);
+      })
+      .slice(0, 4);
+    if (peers.length) {
+      peersEl.innerHTML = peers.map(x => `
+        <button class="peer-item" data-pid="${esc(x.id)}">
+          <div class="peer-item-main">
+            <div class="peer-item-name">${esc(x.name)} <span class="meta" style="font-weight:400">· ${esc(x.market)}${x.latest_round && x.latest_round !== '未披露' ? ' · ' + esc(x.latest_round) : ''}</span></div>
+            <div class="peer-item-sub">${esc(x.one_liner || (x.latest_signal ? x.latest_signal.summary : '') || x.lead || '')}</div>
+          </div>
+          <span class="meta" style="white-space:nowrap">${esc((x.updated_at || x.first_seen || '').slice(0, 10))}</span>
+        </button>
+      `).join('');
+      for (const b of peersEl.querySelectorAll('.peer-item')) {
+        b.onclick = () => openDrawer(b.dataset.pid);
+      }
+      peersSec.hidden = false;
+    } else {
+      peersSec.hidden = true;
+    }
+  }
 
   const timeline = document.getElementById('drawer-timeline');
   timeline.innerHTML = (p.signals || []).map(s => {
@@ -5160,6 +5565,7 @@ function syncInvestorChips() {
   for (const b of document.querySelectorAll('#investor-chips [data-idays]')) b.setAttribute('aria-pressed', String(b.dataset.idays === state.idays));
   for (const b of document.querySelectorAll('#investor-chips [data-imkt]')) b.setAttribute('aria-pressed', String(b.dataset.imkt === state.imkt));
   for (const b of document.querySelectorAll('#investor-chips [data-idom]')) b.setAttribute('aria-pressed', String(b.dataset.idom === state.idom));
+  for (const b of document.querySelectorAll('#investor-chips [data-itype]')) b.setAttribute('aria-pressed', String(b.dataset.itype === state.itype));
 }
 for (const b of document.querySelectorAll('#investor-chips [data-idays]')) {
   b.onclick = () => { state.idays = b.dataset.idays; syncInvestorChips(); renderInvestors(); };
@@ -5169,6 +5575,9 @@ for (const b of document.querySelectorAll('#investor-chips [data-imkt]')) {
 }
 for (const b of document.querySelectorAll('#investor-chips [data-idom]')) {
   b.onclick = () => { state.idom = b.dataset.idom; syncInvestorChips(); renderInvestors(); };
+}
+for (const b of document.querySelectorAll('#investor-chips [data-itype]')) {
+  b.onclick = () => { state.itype = b.dataset.itype; syncInvestorChips(); renderInvestors(); };
 }
 const invSearchEl = document.getElementById('inv-page-search');
 if (invSearchEl) {
@@ -5205,11 +5614,36 @@ function renderInvestors() {
     const mktTop = countMap(deals, e => [e.market]).slice(0, 4);
     const coTop = countMap(deals, e => (e.investors || []).filter(x => x && x !== '未披露' && x !== state.isel)).slice(0, 8);
 
+    const invTypeMap = (DATA.funding && DATA.funding.investor_types) || {};
+    const invTypeLbl = invTypeMap[state.isel] || '';
+    // Build 12-month deal rhythm mini bar chart
+    const refYM = (DATA.reference_date || '2026-12').slice(0, 7);
+    const [ry, rm] = refYM.split('-').map(Number);
+    const months12 = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(Date.UTC(ry, (rm || 12) - 1 - i, 1));
+      const ym = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+      months12.push(ym);
+    }
+    const ymCounts = new Map(months12.map(m => [m, 0]));
+    for (const d of deals) {
+      const ym = (d.signal_date || '').slice(0, 7);
+      if (ymCounts.has(ym)) ymCounts.set(ym, ymCounts.get(ym) + 1);
+    }
+    const maxYm = Math.max(1, ...ymCounts.values());
+    const rhythmBars = months12.map(ym => {
+      const cnt = ymCounts.get(ym) || 0;
+      const h = cnt ? Math.max(6, Math.round((cnt / maxYm) * 34)) : 2;
+      const mm = ym.slice(5);
+      return `<div class="inv-rhythm-col" title="${esc(ym)}：${cnt} 笔"><span class="inv-rhythm-num">${cnt || ''}</span><div class="inv-rhythm-bar${cnt ? '' : ' is-zero'}" style="height:${h}px"></div><span class="inv-rhythm-lbl">${mm}</span></div>`;
+    }).join('');
+
     const profEl = document.getElementById('inv-detail-profile');
     profEl.innerHTML = `
       <div class="investor-card-head">
         <div>
           <span class="investor-card-title">${esc(state.isel)}</span>
+          ${invTypeLbl ? `<span class="pill pill-soft" style="margin-left:6px;vertical-align:2px">${esc(invTypeLbl)}</span>` : ''}
           <span class="meta" style="margin-left:8px">共出手 <strong>${deals.length}</strong> 笔 · 活跃区间 ${esc(span)}</span>
         </div>
       </div>
@@ -5218,6 +5652,10 @@ function renderInvestors() {
         <div class="pills"><span class="meta">轮次分布：</span>${rndTop.map(([k, v]) => `<span class="pill pill-fund">${esc(k)} · ${v}</span>`).join('') || '<span class="meta">暂无</span>'}</div>
         <div class="pills"><span class="meta">市场分布：</span>${mktTop.map(([k, v]) => `<span class="pill pill-soft">${esc(k)} · ${v}</span>`).join('') || '<span class="meta">暂无</span>'}</div>
         ${coTop.length ? `<div class="pills"><span class="meta">常联合出手：</span>${coTop.map(([k, v]) => `<button class="pill pill-soft pill-btn" data-co-inv="${esc(k)}">${esc(k)} · ${v}</button>`).join('')}</div>` : ''}
+      </div>
+      <div class="inv-rhythm-wrap">
+        <div class="meta">近 12 个月出手节奏（按月）</div>
+        <div class="inv-rhythm-bars">${rhythmBars}</div>
       </div>
     `;
     for (const b of profEl.querySelectorAll('[data-co-inv]')) {
@@ -5257,10 +5695,12 @@ function renderInvestors() {
   detailWrap.hidden = true;
   if (invBackBtn) invBackBtn.hidden = true;
 
+  const invTypeMap = (DATA.funding && DATA.funding.investor_types) || {};
   const byInv = new Map();
   for (const e of pool) {
     for (const inv of (e.investors || [])) {
       if (!inv || inv === '未披露') continue;
+      if (state.itype && (invTypeMap[inv] || 'VC / 财务机构') !== state.itype) continue;
       if (state.isearch && !inv.toLowerCase().includes(state.isearch)) continue;
       if (!byInv.has(inv)) byInv.set(inv, []);
       byInv.get(inv).push(e);

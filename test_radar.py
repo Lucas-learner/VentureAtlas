@@ -618,6 +618,12 @@ class RadarTests(unittest.TestCase):
             self.assertIn("把投迹接进你的 AI", html_txt)
             self.assertIn("investor-profile", html_txt)
             self.assertIn("openInvestor", html_txt)
+            self.assertIn("drawer-facts", html_txt)
+            self.assertIn("drawer-peers", html_txt)
+            self.assertIn("data-rmkt", html_txt)
+            self.assertIn("data-rfund", html_txt)
+            self.assertIn("data-itype", html_txt)
+            self.assertIn("inv-rhythm-bars", html_txt)
             self.assertIn('"_data_url": "/api/latest.json"', html_txt)
             standalone_txt = html_out.read_text(encoding="utf-8")
             self.assertNotIn('"_data_url"', standalone_txt)
@@ -670,6 +676,44 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(events[0]["project_name"], "RoboSync")
         self.assertEqual(events[0]["amount_raw"], "$10M")
         self.assertEqual(set(events[0]["investors"]), {"a16z (Andreessen Horowitz)", "Sequoia Capital", "Lightspeed"})
+
+    def test_project_merge_redirects_and_facts_payload(self):
+        self.assertTrue(radar._classify_early_round("Pre-A轮"))
+        self.assertTrue(radar._classify_early_round("Seed"))
+        self.assertFalse(radar._classify_early_round("Series C"))
+        self.assertEqual(radar.classify_investor_type("腾讯"), "CVC / 大厂战投")
+        self.assertEqual(radar.classify_investor_type("深创投"), "国资与引导基金")
+        self.assertEqual(radar.classify_investor_type("红杉中国"), "VC / 财务机构")
+
+        c1 = {
+            "project_name": "月之暗面 (Kimi)", "product_name": "Kimi K2.5", "aliases": ["Moonshot"],
+            "canonical_url": "https://kimi.moonshot.cn", "domain": "AI 应用", "sub_sector": "企业工作流Agent",
+            "entity_type": "创业团队", "market": "中国", "one_liner": "长上下文与智能体助手", "lead": "核心设计描述",
+            "signal_date": "2026-01-28", "signal_type": "融资动态", "signal_summary": "完成新一轮融资并发布 K2.5",
+            "evidence_label": "融资报道", "open_question": "商业化节奏",
+            "funding": {"round": "Series A", "amount_raw": "$200M", "investors": ["红杉中国", "腾讯"], "summary": "Kimi 融资"},
+        }
+        c2 = {
+            "project_name": "Kimi 浏览器扩展", "aliases": [], "canonical_url": "",
+            "domain": "AI 应用", "sub_sector": "消费与内容应用", "entity_type": "大厂新品",
+            "market": "中国", "one_liner": "浏览器自动操作扩展", "lead": "录制网页操作",
+            "signal_date": "2026-09-25", "signal_type": "产品发布", "signal_summary": "发布 Kimi 浏览器扩展",
+            "evidence_label": "产品报道", "open_question": "留存率", "funding": None,
+        }
+        pid1, _ = radar.upsert_enriched_project(self.db, "https://a.local/1", "极客公园 API", "https://a.local/1", c1)
+        pid2, _ = radar.upsert_enriched_project(self.db, "https://a.local/2", "爱范儿 ifanr", "https://a.local/2", c2)
+        self.assertNotEqual(pid1, pid2)
+        self.assertTrue(radar.merge_project_into(self.db, pid2, pid1, product_label="Kimi 浏览器扩展"))
+
+        payload = radar.build_export_payload(self.db, mode="public")
+        self.assertEqual(payload["redirects"].get(pid2), pid1)
+        proj = next(x for x in payload["projects"] if x["id"] == pid1)
+        self.assertIn("Kimi K2.5", proj["products"])
+        self.assertIn("Kimi 浏览器扩展", proj["products"])
+        self.assertEqual(proj["latest_signal"]["date"], "2026-09-25")
+        self.assertTrue(proj["is_early_round"])
+        self.assertEqual(set(proj["known_investors"]), {"红杉中国", "腾讯"})
+        self.assertEqual(payload["funding"]["investor_types"]["腾讯"], "CVC / 大厂战投")
 
     def test_geekpark_parser_and_codex_provider(self):
         gp_json = json.dumps({
