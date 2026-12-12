@@ -25,7 +25,11 @@ SERVER_IP="${SERVER_IP:-136.69.187.27}"
 SSH_USER="${SSH_USER:-goalcaltest}"
 SSH_PROXY="${SSH_PROXY:-127.0.0.1:7897}"
 SSH_OPTS=(-i "$SSH_KEY" -o "UserKnownHostsFile=$SSH_KNOWN_HOSTS" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=10 -o ServerAliveCountMax=2)
-if ! ssh "${SSH_OPTS[@]}" "$SSH_USER@$SERVER_IP" "true" 2>/dev/null; then
+SSH_PROXY_HOST="${SSH_PROXY%:*}"
+SSH_PROXY_PORT="${SSH_PROXY##*:}"
+if nc -z -w 1 "$SSH_PROXY_HOST" "$SSH_PROXY_PORT" 2>/dev/null; then
+  SSH_OPTS+=(-o "ProxyCommand=nc -X 5 -x $SSH_PROXY %h %p")
+elif ! ssh "${SSH_OPTS[@]}" "$SSH_USER@$SERVER_IP" "true" 2>/dev/null; then
   SSH_OPTS+=(-o "ProxyCommand=nc -X 5 -x $SSH_PROXY %h %p")
 fi
 
